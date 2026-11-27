@@ -60,7 +60,7 @@ def main(args):
         snapshot(0, sites[0])
         results, _cancelled = core.run_parallel(
             sites, mode, progress_callback=snapshot, cancelled_callback=monitor.abortRequested,
-            collected=partial)
+            collected=partial, workers=job.get("parallel"))
     else:
         for index, site in enumerate(sites):
             if monitor.abortRequested():

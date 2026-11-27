@@ -816,7 +816,7 @@ PARALLEL_SITES = 16
 SITE_TIMEOUT = 90
 
 
-def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None):
+def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None, workers=None):
     """Tests sites in threads; a site still running after SITE_TIMEOUT is reported as TIMEOUT.
 
     Returns (results in the order of `sites`, cancelled). Express checks go to the Core in one
@@ -847,7 +847,7 @@ def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, c
             return {"site": site, "label": website_label(site), "status": "FAILED", "mode": mode,
                     "error": sanitize_text(exc)}
 
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=PARALLEL_SITES)
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers or PARALLEL_SITES)
     futures = {pool.submit(test, site): site for site in sites if site not in results}
     cancelled = False
     pending = set(futures)

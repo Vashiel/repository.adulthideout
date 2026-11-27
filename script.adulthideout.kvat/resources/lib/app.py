@@ -121,11 +121,11 @@ def timeout_result(site, mode):
     }
 
 
-def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=None):
+def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=None, parallel=None):
     ensure_directories()
     if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower():
         # Tactile has no RunScript, so the sites are tested here, many at once.
-        return run_parallel(list(sites or []), mode, progress_callback, cancelled_callback)
+        return run_parallel(list(sites or []), mode, progress_callback, cancelled_callback, workers=parallel)
     pending = list(sites or [])
     completed = []
     cancelled = False
@@ -133,7 +133,7 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
         token = uuid.uuid4().hex
         job_path = os.path.join(JOBS_PATH, "job-{}.json".format(token))
         result_path = os.path.join(JOBS_PATH, "result-{}.json".format(token))
-        write_json(job_path, {"sites": pending, "mode": mode})
+        write_json(job_path, {"sites": pending, "mode": mode, "parallel": parallel})
         command = 'RunScript("{}","{}","{}")'.format(WORKER_PATH, job_path, result_path)
         xbmc.executebuiltin(command)
 
@@ -246,8 +246,47 @@ def repair_lines(sites):
             repairs.append("{}  -  {}{}".format(label, reason, ": " + detail[:90] if detail else ""))
         elif status == "WARNING":
             names = [name for name in CHECK_ORDER if name != "core" and (checks.get(name) or {}).get("status") not in (None, "PASS")]
+            if item.get("first_attempt"):
+                names.insert(0, text(30052, "failed while many websites were tested, passed on its own"))
             hints.append("{}  -  {}".format(label, ", ".join(names) or sanitize_text(item.get("error"))[:90]))
     return repairs, hints
+
+
+# Failed websites are tested a second time, few at once: under the load of 16 parallel tests
+# some streams answer with an error page or time out although the website works.
+RETEST_PARALLEL = 4
+
+
+def retest_failed_results(results, progress, labels):
+    """Second pass for FAILED/TIMEOUT sites; a site that passes alone becomes a hint. Returns cancelled."""
+    failed = [item.get("site") for item in results if item.get("status") in ("FAILED", "TIMEOUT") and item.get("site")]
+    if not failed:
+        return False
+
+    def update(done, current_site):
+        progress.update(
+            int((done * 100) / max(len(failed), 1)),
+            "{}: {} ({}/{})".format(
+                text(30053, "Retesting failed websites"),
+                labels.get(current_site, website_label(current_site)),
+                min(done + 1, len(failed)), len(failed),
+            ),
+        )
+
+    retested, cancelled = run_worker_batch(
+        failed, "smart", progress_callback=update, cancelled_callback=progress.iscanceled, parallel=RETEST_PARALLEL)
+    by_site = {item.get("site"): index for index, item in enumerate(results)}
+    for again in retested:
+        index = by_site.get(again.get("site"))
+        if index is None or again.get("status") in ("FAILED", "TIMEOUT"):
+            continue
+        first = results[index]
+        again["status"] = "WARNING"
+        again["first_attempt"] = {"status": first.get("status"), "error": first.get("error")}
+        again["error"] = "; ".join(filter(None, [
+            text(30052, "failed while many websites were tested, passed on its own"), again.get("error")]))
+        results[index] = again
+    return cancelled
 
 
 def show_report(report, path=""):
@@ -351,6 +390,8 @@ def run_sites(sites, mode, show_result=True):
             progress_callback=update_progress,
             cancelled_callback=progress.iscanceled,
         )
+        if mode == "smart" and len(sites) > 1 and not cancelled:
+            cancelled = retest_failed_results(results, progress, labels)
         progress.update(100, text(30030, "Writing report..."))
     finally:
         progress.close()

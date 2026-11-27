@@ -164,3 +164,11 @@ msgstr "prueba agotó el tiempo"
 msgctxt "#30051"
 msgid "Details"
 msgstr "Detalles"
+
+msgctxt "#30052"
+msgid "failed while many websites were tested, passed on its own"
+msgstr "falló al probar muchos sitios a la vez, funciona por separado"
+
+msgctxt "#30053"
+msgid "Retesting failed websites"
+msgstr "Volviendo a probar los sitios fallidos"

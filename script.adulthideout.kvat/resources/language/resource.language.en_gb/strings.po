@@ -164,3 +164,11 @@ msgstr "test timed out"
 msgctxt "#30051"
 msgid "Details"
 msgstr "Details"
+
+msgctxt "#30052"
+msgid "failed while many websites were tested, passed on its own"
+msgstr "failed while many websites were tested, passed on its own"
+
+msgctxt "#30053"
+msgid "Retesting failed websites"
+msgstr "Retesting failed websites"

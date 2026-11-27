@@ -164,3 +164,11 @@ msgstr "test scaduto"
 msgctxt "#30051"
 msgid "Details"
 msgstr "Dettagli"
+
+msgctxt "#30052"
+msgid "failed while many websites were tested, passed on its own"
+msgstr "non riuscito durante il test di molti siti insieme, funziona da solo"
+
+msgctxt "#30053"
+msgid "Retesting failed websites"
+msgstr "Nuovo test dei siti non riusciti"

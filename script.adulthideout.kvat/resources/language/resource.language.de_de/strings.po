@@ -164,3 +164,11 @@ msgstr "Test abgebrochen (Zeitlimit)"
 msgctxt "#30051"
 msgid "Details"
 msgstr "Details"
+
+msgctxt "#30052"
+msgid "failed while many websites were tested, passed on its own"
+msgstr "schlug beim gleichzeitigen Test vieler Websites fehl, läuft einzeln"
+
+msgctxt "#30053"
+msgid "Retesting failed websites"
+msgstr "Fehlgeschlagene Websites werden erneut geprüft"

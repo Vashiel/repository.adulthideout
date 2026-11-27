@@ -164,3 +164,11 @@ msgstr "test hors délai"
 msgctxt "#30051"
 msgid "Details"
 msgstr "Détails"
+
+msgctxt "#30052"
+msgid "failed while many websites were tested, passed on its own"
+msgstr "échec pendant le test simultané de nombreux sites, fonctionne seul"
+
+msgctxt "#30053"
+msgid "Retesting failed websites"
+msgstr "Nouveau test des sites en échec"
