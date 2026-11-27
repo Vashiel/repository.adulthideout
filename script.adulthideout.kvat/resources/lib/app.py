@@ -1,4 +1,3 @@
-import concurrent.futures
 import os
 import re
 import sys
@@ -25,6 +24,8 @@ from adulthideout_kvat_core import (
     now_iso,
     read_json,
     report_summary,
+    SITE_TIMEOUT,
+    run_parallel,
     run_site_test,
     sanitize_text,
     website_label,
@@ -120,49 +121,6 @@ def timeout_result(site, mode):
     }
 
 
-PARALLEL_SITES = 16
-SITE_TIMEOUT = 90
-
-
-def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None):
-    """Tests sites in threads; a site still running after SITE_TIMEOUT is reported as TIMEOUT."""
-    started = {}
-
-    def test(site):
-        started[site] = time.time()
-        try:
-            return run_site_test(site, mode=mode)
-        except Exception as exc:
-            return {"site": site, "label": website_label(site), "status": "FAILED", "mode": mode,
-                    "error": sanitize_text(exc)}
-
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=PARALLEL_SITES)
-    futures = {pool.submit(test, site): site for site in sites}
-    results = {}
-    cancelled = False
-    pending = set(futures)
-    while pending:
-        done, pending = concurrent.futures.wait(pending, timeout=1.0)
-        for future in done:
-            results[futures[future]] = future.result()
-        now = time.time()
-        for future in list(pending):
-            site = futures[future]
-            if site in started and now - started[site] > SITE_TIMEOUT:
-                pending.discard(future)
-                results[site] = dict(timeout_result(site, mode),
-                                     error="website test exceeded {} seconds".format(SITE_TIMEOUT))
-        if progress_callback:
-            progress_callback(len(results), next((futures[f] for f in pending), ""))
-        if (cancelled_callback and cancelled_callback()) or MONITOR.abortRequested():
-            cancelled = True
-            for future in pending:
-                future.cancel()
-            break
-    pool.shutdown(wait=False)  # hung sites keep their thread; the report does not wait for them
-    return [results[site] for site in sites if site in results], cancelled
-
-
 def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=None):
     ensure_directories()
     if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower():
@@ -181,7 +139,8 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
 
         segment_results = []
         current_site = pending[0]
-        deadline = time.time() + (max(90, timeout_for_mode(mode)) if len(pending) > 1 else timeout_for_mode(mode))
+        # A parallel worker reports every finished site and ends hung ones itself after SITE_TIMEOUT.
+        deadline = time.time() + (max(SITE_TIMEOUT + 60, timeout_for_mode(mode)) if len(pending) > 1 else timeout_for_mode(mode))
         segment_complete = False
         try:
             while not MONITOR.abortRequested():
@@ -189,9 +148,13 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
                 if isinstance(state, dict):
                     snapshot = state.get("results")
                     if isinstance(snapshot, list):
+                        if state.get("parallel") and len(snapshot) > len(segment_results):
+                            deadline = time.time() + SITE_TIMEOUT + 30
                         segment_results = snapshot
                     reported_site = str(state.get("current_site") or "")
-                    if reported_site and reported_site != current_site:
+                    if state.get("parallel"):
+                        current_site = reported_site or current_site
+                    elif reported_site and reported_site != current_site:
                         current_site = reported_site
                         batch_running = len(pending) > 1 and len(segment_results) == 0
                         deadline = time.time() + (120 if batch_running else timeout_for_mode(mode))
@@ -211,10 +174,11 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
                 if time.time() >= deadline:
                     stop_active_test()
                     completed.extend(segment_results)
-                    hung_index = len(segment_results)
-                    hung_site = pending[hung_index] if hung_index < len(pending) else current_site
+                    done = {item.get("site") for item in segment_results}
+                    remaining = [site for site in pending if site not in done]
+                    hung_site = current_site if current_site in remaining else (remaining or [current_site])[0]
                     completed.append(timeout_result(hung_site, mode))
-                    pending = pending[hung_index + 1:]
+                    pending = [site for site in remaining if site != hung_site]
                     break
                 MONITOR.waitForAbort(0.2)
         finally:

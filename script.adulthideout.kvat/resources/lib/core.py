@@ -728,54 +728,149 @@ def run_core_diagnostic(site, mode="quick", url=None):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(req, timeout=10) as resp:
             if resp.status == 200:
-                data = json.loads(resp.read().decode("utf-8"))
-                started_iso = now_iso()
-                verdict = data.get("verdict", "PASS")
-                items = data.get("items_found", 0)
-                thumb_status = data.get("thumbnail_status", "missing")
-                messages = data.get("messages") or []
-                elapsed_sec = round(float(data.get("elapsed_ms", 0)) / 1000.0, 2)
-
-                listing = {
-                    "status": verdict,
-                    "elapsed_seconds": elapsed_sec,
-                    "items": items,
-                    "folders": 0,
-                    "videos": items,
-                    "followed_folders": 0,
-                    "folder_errors": [],
-                    "thumbnail": {
-                        "status": thumb_status,
-                        "sample": data.get("sample_thumbnail"),
-                    },
-                    "messages": messages,
-                }
-                res = {
-                    "site": site,
-                    "label": website_label(site),
-                    "status": verdict,
-                    "started_at": started_iso,
-                    "finished_at": now_iso(),
-                    "elapsed_seconds": elapsed_sec,
-                    "mode": mode,
-                    "core_accelerated": True,
-                    "listing": listing,
-                    "dns_ok": data.get("dns_ok", True),
-                    "tls_ok": data.get("tls_ok", True),
-                    "http_status": data.get("http_status", 200),
-                    "challenge_detected": data.get("challenge_detected", False),
-                    "challenge_solved": data.get("challenge_solved", False),
-                    "core_page": {
-                        key: data.get(key)
-                        for key in ("final_url", "html_lang", "content_language")
-                    },
-                }
-                if messages:
-                    res["advisories"] = messages
-                return res
+                return core_diagnostic_result(site, json.loads(resp.read().decode("utf-8")), mode)
     except Exception:
         pass
     return None
+
+
+def core_diagnostic_result(site, data, mode):
+    """A report entry from one site's Core /diagnose answer."""
+    verdict = data.get("verdict", "PASS")
+    items = data.get("items_found", 0)
+    messages = data.get("messages") or []
+    elapsed_sec = round(float(data.get("elapsed_ms", 0)) / 1000.0, 2)
+    res = {
+        "site": site,
+        "label": website_label(site),
+        "status": verdict,
+        "started_at": now_iso(),
+        "finished_at": now_iso(),
+        "elapsed_seconds": elapsed_sec,
+        "mode": mode,
+        "core_accelerated": True,
+        "listing": {
+            "status": verdict,
+            "elapsed_seconds": elapsed_sec,
+            "items": items,
+            "folders": 0,
+            "videos": items,
+            "followed_folders": 0,
+            "folder_errors": [],
+            "thumbnail": {
+                "status": data.get("thumbnail_status", "missing"),
+                "sample": data.get("sample_thumbnail"),
+            },
+            "messages": messages,
+        },
+        "dns_ok": data.get("dns_ok", True),
+        "tls_ok": data.get("tls_ok", True),
+        "http_status": data.get("http_status", 200),
+        "challenge_detected": data.get("challenge_detected", False),
+        "challenge_solved": data.get("challenge_solved", False),
+        "core_page": {key: data.get(key) for key in ("final_url", "html_lang", "content_language")},
+    }
+    if messages:
+        res["advisories"] = messages
+        if verdict in ("FAILED", "WARNING"):
+            res["error"] = "; ".join(messages)
+    return res
+
+
+def run_core_batch(sites, mode="quick", concurrency=20, timeout_ms=10000):
+    """Express check of many sites in one Core request. {site: result}; {} without the Core."""
+    items = []
+    for site in sites:
+        if site in KNOWN_EXTERNAL_ISSUES:
+            continue
+        url = get_website_base_url(site)
+        if url:
+            items.append({"id": site, "url": url})
+    if not items:
+        return {}
+    payload = json.dumps({"concurrency": concurrency, "timeout_ms": timeout_ms, "sites": items}).encode("utf-8")
+    req = urllib.request.Request(
+        "{}/diagnose".format(CORE_API_URL), data=payload, headers={"Content-Type": "application/json"}
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        # The Core checks every site within its own timeout, `concurrency` at a time.
+        budget = 30 + (len(items) // max(concurrency, 1) + 1) * (timeout_ms / 1000.0) * 2
+        with opener.open(req, timeout=budget) as resp:
+            if resp.status != 200:
+                return {}
+            data = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        log("Core batch diagnostic unavailable: {}".format(sanitize_text(exc)), xbmc.LOGWARNING)
+        return {}
+    return {
+        entry["id"]: core_diagnostic_result(entry["id"], entry, mode)
+        for entry in (data.get("results") or [])
+        if entry.get("id")
+    }
+
+
+# 32 parallel tests overloaded a phone, so fast sites timed out.
+PARALLEL_SITES = 16
+SITE_TIMEOUT = 90
+
+
+def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None):
+    """Tests sites in threads; a site still running after SITE_TIMEOUT is reported as TIMEOUT.
+
+    Returns (results in the order of `sites`, cancelled). Express checks go to the Core in one
+    batch first; only sites it did not answer are tested one by one. `collected`, if given,
+    receives each result as soon as it is in, for progress files.
+    """
+    import concurrent.futures
+
+    results = {}
+
+    def keep(site, result):
+        results[site] = result
+        if collected is not None:
+            collected.append(result)
+
+    if mode == "quick" and len(sites) > 1:
+        for site, result in run_core_batch(sites, mode).items():
+            keep(site, result)
+        if progress_callback:
+            progress_callback(len(results), "")
+    started = {}
+
+    def test(site):
+        started[site] = time.time()
+        try:
+            return run_site_test(site, mode=mode)
+        except Exception as exc:
+            return {"site": site, "label": website_label(site), "status": "FAILED", "mode": mode,
+                    "error": sanitize_text(exc)}
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=PARALLEL_SITES)
+    futures = {pool.submit(test, site): site for site in sites if site not in results}
+    cancelled = False
+    pending = set(futures)
+    monitor = xbmc.Monitor()
+    while pending:
+        done, pending = concurrent.futures.wait(pending, timeout=1.0)
+        for future in done:
+            keep(futures[future], future.result())
+        now = time.time()
+        for future in list(pending):
+            site = futures[future]
+            if site in started and now - started[site] > SITE_TIMEOUT:
+                pending.discard(future)
+                keep(site, {"site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
+                            "error": "website test exceeded {} seconds".format(SITE_TIMEOUT)})
+        if progress_callback:
+            progress_callback(len(results), next((futures[f] for f in pending), ""))
+        if (cancelled_callback and cancelled_callback()) or monitor.abortRequested():
+            cancelled = True
+            for future in pending:
+                future.cancel()
+            break
+    pool.shutdown(wait=False)  # hung sites keep their thread; the report does not wait for them
+    return [results[site] for site in sites if site in results], cancelled
 
 
 _LOADED_WEBSITES = {}
