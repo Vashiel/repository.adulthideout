@@ -25,6 +25,7 @@
         "retropornarchives",
         "retroporngallery",
         "ruporno",
+        "terebon",
         "theclassicporn",
         "vintagehunterporn",
         "vintagepornfun",
@@ -68,6 +69,7 @@
         "javguru",
         "javhdporn",
         "javmix",
+        "javpog",
         "javrate",
         "javsubbed",
         "javtiful",
@@ -193,6 +195,7 @@
         "iceporncasting",
         "internetchicks",
         "javguru",
+        "javpog",
         "noodlemagazine",
         "pornavhd",
         "sextb",
@@ -1470,6 +1473,14 @@
     "fulltaboo": {
       "catalog_id": 330,
       "introduced": "1.0.28"
+    },
+    "terebon": {
+      "catalog_id": 331,
+      "introduced": "1.0.29"
+    },
+    "javpog": {
+      "catalog_id": 332,
+      "introduced": "1.0.29"
     }
   }
 }
