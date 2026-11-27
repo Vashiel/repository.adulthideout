@@ -284,6 +284,9 @@ class ArchivebateWebsite(BaseWebsite):
             return "", None
 
         component_name, method_name = self._get_listing_target(page_url)
+        page_match = re.search(r'[?&]page=(\d+)(?:&|$)', page_url)
+        current_page = int(page_match.group(1)) if page_match else 1
+
         component = self._extract_livewire_component(page_html, component_name)
         if not component:
             self.logger.error("[ArchiveBate] Could not find Livewire component %s for %s", component_name, page_url)
@@ -292,6 +295,10 @@ class ArchivebateWebsite(BaseWebsite):
         csrf_match = re.search(r'<meta name="csrf-token" content="([^"]*)"', page_html, re.IGNORECASE)
         csrf_token = csrf_match.group(1) if csrf_match else ""
         endpoint = "{}/livewire/message/{}".format(self.base_url, component_name)
+        update_params = []
+        if current_page > 1:
+            method_name = "gotoPage"
+            update_params = [current_page, "page"]
         payload = {
             "fingerprint": component.get("fingerprint", {}),
             "serverMemo": component.get("serverMemo", {}),
@@ -301,7 +308,7 @@ class ArchivebateWebsite(BaseWebsite):
                     "payload": {
                         "id": component.get("fingerprint", {}).get("id", ""),
                         "method": method_name,
-                        "params": [],
+                        "params": update_params,
                     },
                 }
             ],
@@ -341,16 +348,21 @@ class ArchivebateWebsite(BaseWebsite):
             next_match = re.search(r'<a[^>]+href="([^"]+)"[^>]*rel="next"', listing_html, re.IGNORECASE)
         if next_match:
             next_url = self._normalize_url(next_match.group(1))
+        elif re.search(r'wire:click="nextPage\(\'page\'\)"', listing_html, re.IGNORECASE):
+            parsed = urllib.parse.urlparse(page_url)
+            query = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
+            query["page"] = [str(current_page + 1)]
+            next_url = urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query, doseq=True)))
 
         return listing_html, next_url
 
     def _extract_videos(self, listing_html):
         raw_items = []
         seen = set()
-        blocks = re.findall(r'(<section class="video_item">[\.\s\S]*?<\/section>)', listing_html, re.IGNORECASE)
+        blocks = re.findall(r'(<section\s+class="video_item[^"]*"[^>]*>[\s\S]*?<\/section>)', listing_html, re.IGNORECASE)
         for block in blocks:
-            watch_match = re.search(r'<a href="(https://archivebate\.com/watch/\d+)"', block, re.IGNORECASE)
-            profile_match = re.search(r'<a href="(https://archivebate\.com/profile/[^"]+)">([^<]+)<\/a>', block, re.IGNORECASE)
+            watch_match = re.search(r'<a[^>]+href="(https://archivebate\.com/watch/\d+)"', block, re.IGNORECASE)
+            profile_match = re.search(r'<a[^>]+href="(https://archivebate\.com/profile/[^"]+)"[^>]*>([^<]+)<\/a>', block, re.IGNORECASE)
             thumb_match = re.search(r'poster="([^"]+)"', block, re.IGNORECASE)
             duration_match = re.search(r'<\/svg>\s*([^<]+)<\/span>', block, re.IGNORECASE)
             meta_match = re.search(r'<p>([^<]+)<\/p>', block, re.IGNORECASE)
