@@ -1,5 +1,21 @@
 {
  "_comment": "Site profiles: each module's own search patterns, run by the Rust Core (PhantomFlare src/site_profile.rs). A site listed here searches in the Core even if PYTHON_ONLY lists it. {} = Core with its generic/API parser.",
+ "321tube": {
+  "profile": {
+   "item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
  "abxxx": {},
  "anyporn": {
   "profile": {
@@ -93,6 +109,23 @@
  "daftporn": {
   "profile": {
    "item": "<div class=\"plugcontainer\">.*?<a href=\"(?P<url>(?![^\"]*out\\.php)[^\"]+)\".*?<img src=\"(?P<thumb>[^\"]+)\"[^>]*alt=\"(?P<title>[^\"]*)\""
+  }
+ },
+ "darknessporn": {
+  "profile": {
+   "item": "(<div\\s+class=\"video-block video-with-trailer\"\\s+data-trailer-url=\"[^\"]+\".*?</a>\\s*</div>)",
+   "fields": {
+    "url": [
+     "<a\\s+class=\"thumb[^>]+href=\"([^\"]+)\\\""
+    ],
+    "title": [
+     "<span\\s+class=\"title\">([^<]+)</span>"
+    ],
+    "thumb": [
+     "<img[^>]+data-src=[\"']([^\"']+)[\"']",
+     "<img[^>]+src=[\"']([^\"']+)[\"']"
+    ]
+   }
   }
  },
  "euroxxx": {
@@ -379,6 +412,23 @@
    }
   }
  },
+ "milfzr": {
+  "profile": {
+   "item": "(?:<article\\b[^>]*class=[\"'][^\"']*video-card[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>|<div id=\"post-\\d+\" class=\"item\\b[^>]*>([\\s\\S]*?)</div>\\s*</div>)",
+   "fields": {
+    "url": [
+     "href=[\"'](https://milfzr\\.com/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]*class=[\"'][^\"']*video-thumb-wrap[^\"']*[\"'][^>]*title=[\"']([^\"']+)",
+     "title=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*src=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
  "missav": {
   "profile": {
    "item": "<div\\b[^>]*class=\"thumbnail group[^\"]*\"(.*?)(?=<div\\b[^>]*class=\"thumbnail group|$)",
@@ -400,6 +450,38 @@
    "warmup_url": "https://missav123.com/"
   }
  },
+ "movie4days": {
+  "profile": {
+   "item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
+ "netfapx": {
+  "profile": {
+   "item": "<article\\b[^>]*class=[\"'][^\"']*\\bpinbox\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>",
+   "fields": {
+    "url": [
+     "<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"']([^\"']+)[\"']"
+    ],
+    "title": [
+     "<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+    ],
+    "thumb": [
+     "<img\\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
  "paradisehill": {
   "profile": {
    "item": "<div class=\"item list-film-item\".*?<a href=\"(?P<url>[^\"]+)\".*?<img.*?src=\"(?P<thumb>[^\"]+)\".*?alt=\"[^\"]+\".*?<span itemprop=\"name\">(?P<title>[^<]+)</span>"
@@ -417,6 +499,38 @@
    "fields": {
     "duration": [
      "<span[^>]+class=[\"'][^\"']*duration[^\"']*[\"'][^>]*>\\s*([^<]*)\\s*</span>"
+    ]
+   }
+  }
+ },
+ "porn4days": {
+  "profile": {
+   "item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
+ "pornavhd": {
+  "profile": {
+   "item": "<article\\b[^>]*class=[\"'][^\"']*video-preview-item[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>",
+   "fields": {
+    "url": [
+     "<a\\b[^>]*href=[\"']([^\"']+)[\"'][^>]*title="
+    ],
+    "title": [
+     "<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+    ],
+    "thumb": [
+     "<img\\b[^>]*src=[\"']([^\"']+)"
     ]
    }
   }
@@ -524,6 +638,28 @@
    "item": "href=\"(?P<url>[^\"]+)\"[^>]*class=\"[^\"]*videocard[^\"]*\"[^>]*>.*?data-src=\"(?P<thumb>[^\"]+)\".*?class=\"videotitle[^\"]*\"[^>]*>(?P<title>[^<]+)"
   }
  },
+ "pornwhite": {
+  "profile": {
+   "item": "<div class=\"thumb\"[^>]*>(.*?)</div>\\s*</div>",
+   "fields": {
+    "url": [
+     "<a href=\"(https://www\\.pornwhite\\.com/videos/\\d+/[^\"]+/)\\\""
+    ],
+    "title": [
+     "<span class=\"title\"><a href=\"[^\"]+\">([^<]+)</a></span>",
+     "alt=\"([^\"]+)\\\""
+    ],
+    "thumb": [
+     "data-poster=\"([^\"]+)\\\"",
+     "data-original=\"([^\"]+)\\\"",
+     "<meta itemprop=\"thumbnailUrl\" content=\"([^\"]+)\\\""
+    ],
+    "duration": [
+     "<span class=\"length\">([^<]+)</span>"
+    ]
+   }
+  }
+ },
  "premiumporn": {
   "cookies": "rawx_age_gate_accepted=1",
   "profile": {
@@ -542,6 +678,23 @@
     ],
     "thumb": [
      "<img[^>]+(?:data-src|src)=[\"']([^\"']+)"
+    ]
+   }
+  }
+ },
+ "punishworld": {
+  "profile": {
+   "item": "(<div\\s+class=\"video-block video-with-trailer\"\\s+data-trailer-url=\"[^\"]+\".*?</a>\\s*</div>)",
+   "fields": {
+    "url": [
+     "<a\\s+class=\"thumb[^>]+href=\"([^\"]+)\\\""
+    ],
+    "title": [
+     "<span\\s+class=\"title\">([^<]+)</span>"
+    ],
+    "thumb": [
+     "<img[^>]+data-src=[\"']([^\"']+)[\"']",
+     "<img[^>]+src=[\"']([^\"']+)[\"']"
     ]
    }
   }
@@ -573,6 +726,81 @@
     "title": [
      "class=\"[^\"]*video-title-text[^\"]*\"[^>]*>\\s*([^<]+)",
      "title=\"([^\"]+)\""
+    ]
+   }
+  }
+ },
+ "sexvid": {
+  "profile": {
+   "item": "(<a\\b[^>]*href=\"(?:https://(?:[a-z0-9-]+\\.)?sexvid\\.xxx|https://(?:www\\.)?sexvid1\\.com)?/[a-z0-9-]+\\.html\"[^>]*>[\\s\\S]{0,3000}?</a>)",
+   "fields": {
+    "url": [
+     "<a\\b[^>]*href=\"([^\"]+\\.html)\\\""
+    ],
+    "title": [
+     "<a\\b[^>]+title=\"([^\"]+)\\\"",
+     "<img\\b[^>]+alt=\"([^\"]+)\\\""
+    ],
+    "thumb": [
+     "<img\\b[^>]+src=\"([^\"]+\\.(?:jpg|jpeg|png)[^\"]*)\\\""
+    ]
+   }
+  }
+ },
+ "sfmcompile": {
+  "profile": {
+   "item": "<article[^>]*id=\"post-\\d+\"[^>]*>(.*?)</article>",
+   "fields": {
+    "url": [
+     "<h2[^>]*class=\"[^\"]*entry-title\"[^>]*><a href=\"([^\"]+)\\\""
+    ],
+    "title": [
+     "<h2[^>]*class=\"[^\"]*entry-title\"[^>]*><a href=\"[^\"]+\"[^>]*>(.*?)</a>"
+    ],
+    "thumb": [
+     "data-poster-image=\"([^\"]+)\"",
+     "poster=\"([^\"]+)\"",
+     "data-poster-webp=\"([^\"]+)\"",
+     "<img[^>]+src=\"([^\"]+)\""
+    ]
+   }
+  }
+ },
+ "tnaflix": {
+  "profile": {
+   "item": "<div[^>]+data-vid=\"\\d+\"[^>]*>(.*?)</div>\\s*</div>",
+   "fields": {
+    "url": [
+     "href=\"(/[^\"]+/video\\d+|https://www\\.(?:tnaflix|empflix)\\.com/[^\"]+/video\\d+)\\\""
+    ],
+    "title": [
+     "alt=\"([^\"]+)\\\""
+    ],
+    "thumb": [
+     "data-src=\"([^\"]+)\\\"",
+     "src=\"([^\"]+)\\\""
+    ],
+    "duration": [
+     "video-duration[^>]*>([^<]+)<"
+    ]
+   }
+  }
+ },
+ "trannyvideosxxx": {
+  "profile": {
+   "item": "(<a\\b[^>]*href=\"/\\d+/[a-z0-9-]+/\"[^>]*\\btitle=\"[^\"]*\"[\\s\\S]{0,600})",
+   "fields": {
+    "url": [
+     "<a\\b[^>]*href=\"(/\\d+/[a-z0-9-]+/)\\\""
+    ],
+    "title": [
+     "\\btitle=\"([^\"]+)\\\""
+    ],
+    "thumb": [
+     "<img\\b[^>]+src=\"([^\"]+\\.(?:jpg|jpeg|png|webp)[^\"]*)\\\""
+    ],
+    "duration": [
+     "class=\"duration\"[^>]*>([\\s\\S]*?)</span>"
     ]
    }
   }

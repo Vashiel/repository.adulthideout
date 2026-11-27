@@ -1187,7 +1187,7 @@ def resolve_and_probe_stream(site, playback_url):
 
 # The user's checklist per website: reachable, English by default, buttons, videos, real
 # thumbnails, the 5th video plays, and whether the pages came through the Rust Core.
-CHECK_ORDER = ("reachable", "english", "buttons", "videos", "thumbnails", "playback", "core")
+CHECK_ORDER = ("reachable", "english", "buttons", "videos", "thumbnails", "playback", "search", "core")
 # Only these make a website FAILED; the others warn. "core" is information only.
 BLOCKING_CHECKS = ("reachable", "videos", "playback")
 TEST_VIDEO_INDEX = 4  # the 5th video; the first ones are often pinned or promoted
@@ -1209,6 +1209,7 @@ _BUTTON_RULES = (
 )
 _SOURCE_LABEL_RE = re.compile(r"""(?:add_dir\(\s*|['"]name['"]\s*:\s*)f?["']([^"'\n]+)["']""")
 _SEARCH_ENGINES = None
+_CORE_SOURCES = {}
 
 
 def make_check(status, detail):
@@ -1320,9 +1321,45 @@ def search_engine(site):
             )
             for entry in read_json(path, []) or []:
                 _SEARCH_ENGINES[entry.get("id")] = "core profile" if entry.get("profile") else "core generic"
+                _CORE_SOURCES[entry.get("id")] = entry
         except Exception:
             pass
     return _SEARCH_ENGINES.get(site, "python")
+
+
+CORE_SEARCH_QUERIES = ("sex", "hot")
+
+
+def check_core_search(site, engine):
+    """Global Search through the Core finds videos on this site.
+
+    A page change can break a site profile without any error: the Core then reports success
+    with 0 results and Global Search never asks the module. Sites searched in Python pass.
+    """
+    entry = _CORE_SOURCES.get(site)
+    if not entry or not engine.startswith("core"):
+        return make_check("PASS", "searched in Python")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    reason = ""
+    for query in CORE_SEARCH_QUERIES:
+        payload = json.dumps({"query": query, "sources": [entry], "concurrency": 1,
+                              "timeout_ms": 12000, "max_results_per_site": 20}).encode("utf-8")
+        request = urllib.request.Request("{}/search".format(CORE_API_URL), data=payload,
+                                         headers={"Content-Type": "application/json"})
+        try:
+            with opener.open(request, timeout=30) as handle:
+                data = json.loads(handle.read().decode("utf-8"))
+        except Exception as exc:
+            return make_check("WARNING", "core search unavailable: {}".format(sanitize_text(exc)))
+        found = [item for item in data.get("results") or [] if item.get("page_url")]
+        if found:
+            with_thumb = sum(1 for item in found if item.get("thumb"))
+            return make_check("PASS", "{}: {} results for '{}', {} with thumbnail".format(
+                engine, len(found), query, with_thumb))
+        reason = (data.get("failed_reasons") or {}).get(site) or reason
+    return make_check("WARNING", "{}: no results for {}{}".format(
+        engine, " / ".join("'{}'".format(q) for q in CORE_SEARCH_QUERIES),
+        "; {}".format(sanitize_text(reason)) if reason else " (profile outdated?)"))
 
 
 def _core_transport():
@@ -1415,7 +1452,9 @@ def run_checklist(site, result, core_result):
             )
     else:
         checks["playback"] = make_check("FAILED", "no video to play")
-    checks["core"] = check_core(before, after, search_engine(site))
+    engine = search_engine(site)
+    checks["search"] = check_core_search(site, engine)
+    checks["core"] = check_core(before, after, engine)
 
     result["checks"] = checks
     result["status"], problems = summarize_checks(checks)

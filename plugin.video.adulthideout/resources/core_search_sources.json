@@ -7,6 +7,20 @@
 {
 "base_url": "https://321tube.com/",
 "id": "321tube",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+],
+"url": [
+"<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+]
+},
+"item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)"
+},
 "search_url": "https://321tube.com/search/?s={}"
 },
 {
@@ -97,11 +111,6 @@
 "base_url": "https://findr.to",
 "id": "balbums",
 "search_url": "https://findr.to/search?q={}&view=albums&albumPage=1"
-},
-{
-"base_url": "https://bananamovies.org",
-"id": "bananamovies",
-"search_url": "https://bananamovies.org/?s={}"
 },
 {
 "base_url": "https://bdsmstreak.com",
@@ -303,12 +312,22 @@
 {
 "base_url": "https://darknessporn.com",
 "id": "darknessporn",
-"search_url": "https://darknessporn.com/?s={}"
+"profile": {
+"fields": {
+"thumb": [
+"<img[^>]+data-src=[\"']([^\"']+)[\"']",
+"<img[^>]+src=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<span\\s+class=\"title\">([^<]+)</span>"
+],
+"url": [
+"<a\\s+class=\"thumb[^>]+href=\"([^\"]+)\\\""
+]
 },
-{
-"base_url": "https://deflr.com/",
-"id": "deflr",
-"search_url": "https://deflr.com/?s={}"
+"item": "(<div\\s+class=\"video-block video-with-trailer\"\\s+data-trailer-url=\"[^\"]+\".*?</a>\\s*</div>)"
+},
+"search_url": "https://darknessporn.com/?s={}"
 },
 {
 "base_url": "https://www.deutsche-pornos.me/",
@@ -329,11 +348,6 @@
 "base_url": "https://efukt.com/",
 "id": "efukt",
 "search_url": "https://efukt.com/search/{}/"
-},
-{
-"base_url": "https://m.empflix.com",
-"id": "empflix",
-"search_url": "https://m.empflix.com/search?what={}"
 },
 {
 "base_url": "https://epawg.com/",
@@ -440,11 +454,6 @@
 "item": "<li\\b[^>]*(?:\\buser_video\\b|\\bdata-id=\"\\d+\")[^>]*>(.*?)</li>"
 },
 "search_url": "https://fapality.com/search/?q={}"
-},
-{
-"base_url": "https://fapello.com/",
-"id": "fapello",
-"search_url": "https://fapello.com/search_v2/?ajax=1&q={}&type=models&limit=4&offset=0"
 },
 {
 "base_url": "https://fapnfuck.com/",
@@ -643,11 +652,6 @@
 "search_url": "https://www.hd-easyporn.com/search/?k={}"
 },
 {
-"base_url": "https://hdporn92.com/",
-"id": "hdporn92",
-"search_url": "https://hdporn92.com/?s={}"
-},
-{
 "base_url": "https://hdshemalez.com",
 "id": "hdshemalez",
 "profile": {
@@ -740,11 +744,6 @@
 "base_url": "https://www.homemoviestube.com/",
 "id": "homemoviestube",
 "search_url": "https://www.homemoviestube.com/search?q={}"
-},
-{
-"base_url": "https://mx.hotmovies.cc/",
-"id": "hotmovies",
-"search_url": "https://mx.hotmovies.cc/search/?search_string={}"
 },
 {
 "base_url": "https://hqfap.com/",
@@ -946,11 +945,6 @@
 "search_url": "https://lesbianporn8.net/search/{}/"
 },
 {
-"base_url": "https://www.letmejerk.com",
-"id": "letmejerk",
-"search_url": "https://www.letmejerk.com/search.php?q={}"
-},
-{
 "base_url": "https://en.luxuretv.com",
 "id": "luxuretv",
 "search_url": "https://en.luxuretv.com/searchgate.php?q={}&type=videos"
@@ -978,6 +972,21 @@
 {
 "base_url": "https://milfzr.com/",
 "id": "milfzr",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*src=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<a\\b[^>]*class=[\"'][^\"']*video-thumb-wrap[^\"']*[\"'][^>]*title=[\"']([^\"']+)",
+"title=[\"']([^\"']+)[\"']"
+],
+"url": [
+"href=[\"'](https://milfzr\\.com/[^\"']+)[\"']"
+]
+},
+"item": "(?:<article\\b[^>]*class=[\"'][^\"']*video-card[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>|<div id=\"post-\\d+\" class=\"item\\b[^>]*>([\\s\\S]*?)</div>\\s*</div>)"
+},
 "search_url": "https://milfzr.com/?s={}"
 },
 {
@@ -1012,6 +1021,20 @@
 {
 "base_url": "https://movie4days.com/",
 "id": "movie4days",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+],
+"url": [
+"<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+]
+},
+"item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)"
+},
 "search_url": "https://movie4days.com/search/?s={}"
 },
 {
@@ -1042,6 +1065,20 @@
 {
 "base_url": "https://netfapx.com/",
 "id": "netfapx",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+],
+"url": [
+"<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"']([^\"']+)[\"']"
+]
+},
+"item": "<article\\b[^>]*class=[\"'][^\"']*\\bpinbox\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>"
+},
 "search_url": "https://netfapx.com/?s={}"
 },
 {
@@ -1141,6 +1178,20 @@
 {
 "base_url": "https://porn4days.pw/",
 "id": "porn4days",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*\\b(?:data-src|src)=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<img\\b[^>]*\\b(?:alt|title)=[\"']([^\"']+)[\"']"
+],
+"url": [
+"<a\\b[^>]+href=[\"']([^\"']*video/[^\"']+)[\"']"
+]
+},
+"item": "(<a\\b[^>]+href=[\"'][^\"']*video/[^\"']+[\"'][^>]*>[\\s\\S]{0,700}?</a>)"
+},
 "search_url": "https://porn4days.pw/search/?s={}"
 },
 {
@@ -1156,6 +1207,20 @@
 {
 "base_url": "https://pornavhd.com/",
 "id": "pornavhd",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*src=[\"']([^\"']+)"
+],
+"title": [
+"<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+],
+"url": [
+"<a\\b[^>]*href=[\"']([^\"']+)[\"'][^>]*title="
+]
+},
+"item": "<article\\b[^>]*class=[\"'][^\"']*video-preview-item[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>"
+},
 "search_url": "https://pornavhd.com/?s={}"
 },
 {
@@ -1201,11 +1266,6 @@
 "base_url": "https://porner.tv",
 "id": "porner",
 "search_url": "https://porner.tv/search?q={}"
-},
-{
-"base_url": "https://pornez.cam/",
-"id": "pornez",
-"search_url": "https://pornez.cam/?s={}"
 },
 {
 "base_url": "https://www.pornflip.com",
@@ -1400,6 +1460,26 @@
 {
 "base_url": "https://www.pornwhite.com",
 "id": "pornwhite",
+"profile": {
+"fields": {
+"duration": [
+"<span class=\"length\">([^<]+)</span>"
+],
+"thumb": [
+"data-poster=\"([^\"]+)\\\"",
+"data-original=\"([^\"]+)\\\"",
+"<meta itemprop=\"thumbnailUrl\" content=\"([^\"]+)\\\""
+],
+"title": [
+"<span class=\"title\"><a href=\"[^\"]+\">([^<]+)</a></span>",
+"alt=\"([^\"]+)\\\""
+],
+"url": [
+"<a href=\"(https://www\\.pornwhite\\.com/videos/\\d+/[^\"]+/)\\\""
+]
+},
+"item": "<div class=\"thumb\"[^>]*>(.*?)</div>\\s*</div>"
+},
 "search_url": "https://www.pornwhite.com/search/?q={}"
 },
 {
@@ -1445,6 +1525,21 @@
 {
 "base_url": "https://punishworld.com",
 "id": "punishworld",
+"profile": {
+"fields": {
+"thumb": [
+"<img[^>]+data-src=[\"']([^\"']+)[\"']",
+"<img[^>]+src=[\"']([^\"']+)[\"']"
+],
+"title": [
+"<span\\s+class=\"title\">([^<]+)</span>"
+],
+"url": [
+"<a\\s+class=\"thumb[^>]+href=\"([^\"]+)\\\""
+]
+},
+"item": "(<div\\s+class=\"video-block video-with-trailer\"\\s+data-trailer-url=\"[^\"]+\".*?</a>\\s*</div>)"
+},
 "search_url": "https://punishworld.com/?s={}"
 },
 {
@@ -1459,11 +1554,6 @@
 "item": "<div id=\"vid_\\d+\" class=\"video_div\">.*?<a[^>]*href=\"(?P<url>[^\"]+)\"[^>]*>.*?<img[^>]*src=\"(?P<thumb>[^\"]+)\"[^>]*>.*?<div class=\"ts3\"><a[^>]*>(?P<title>.*?)</a>"
 },
 "search_url": "https://www.pussyspace.com/search?q={}"
-},
-{
-"base_url": "https://rapelust.com/",
-"id": "rapelust",
-"search_url": "https://rapelust.com/?s={}"
 },
 {
 "base_url": "https://www.redtube.com/",
@@ -1524,19 +1614,45 @@
 "search_url": "https://www.sextvx.com/results?search_query={}"
 },
 {
-"base_url": "https://sexu.com/",
-"id": "sexu",
-"post_data": "query={}",
-"search_url": "https://sexu.com/search"
-},
-{
 "base_url": "https://www.sexvid.xxx/",
 "id": "sexvid",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]+src=\"([^\"]+\\.(?:jpg|jpeg|png)[^\"]*)\\\""
+],
+"title": [
+"<a\\b[^>]+title=\"([^\"]+)\\\"",
+"<img\\b[^>]+alt=\"([^\"]+)\\\""
+],
+"url": [
+"<a\\b[^>]*href=\"([^\"]+\\.html)\\\""
+]
+},
+"item": "(<a\\b[^>]*href=\"(?:https://(?:[a-z0-9-]+\\.)?sexvid\\.xxx|https://(?:www\\.)?sexvid1\\.com)?/[a-z0-9-]+\\.html\"[^>]*>[\\s\\S]{0,3000}?</a>)"
+},
 "search_url": "https://www.sexvid.xxx/s/{}/"
 },
 {
 "base_url": "https://sfmcompile.club",
 "id": "sfmcompile",
+"profile": {
+"fields": {
+"thumb": [
+"data-poster-image=\"([^\"]+)\"",
+"poster=\"([^\"]+)\"",
+"data-poster-webp=\"([^\"]+)\"",
+"<img[^>]+src=\"([^\"]+)\""
+],
+"title": [
+"<h2[^>]*class=\"[^\"]*entry-title\"[^>]*><a href=\"[^\"]+\"[^>]*>(.*?)</a>"
+],
+"url": [
+"<h2[^>]*class=\"[^\"]*entry-title\"[^>]*><a href=\"([^\"]+)\\\""
+]
+},
+"item": "<article[^>]*id=\"post-\\d+\"[^>]*>(.*?)</article>"
+},
 "search_url": "https://sfmcompile.club/?s={}"
 },
 {
@@ -1652,6 +1768,24 @@
 {
 "base_url": "https://www.tnaflix.com/",
 "id": "tnaflix",
+"profile": {
+"fields": {
+"duration": [
+"video-duration[^>]*>([^<]+)<"
+],
+"thumb": [
+"data-src=\"([^\"]+)\\\"",
+"src=\"([^\"]+)\\\""
+],
+"title": [
+"alt=\"([^\"]+)\\\""
+],
+"url": [
+"href=\"(/[^\"]+/video\\d+|https://www\\.(?:tnaflix|empflix)\\.com/[^\"]+/video\\d+)\\\""
+]
+},
+"item": "<div[^>]+data-vid=\"\\d+\"[^>]*>(.*?)</div>\\s*</div>"
+},
 "search_url": "https://www.tnaflix.com/search?what={}"
 },
 {
@@ -1662,6 +1796,23 @@
 {
 "base_url": "https://trannyvideosxxx.com/",
 "id": "trannyvideosxxx",
+"profile": {
+"fields": {
+"duration": [
+"class=\"duration\"[^>]*>([\\s\\S]*?)</span>"
+],
+"thumb": [
+"<img\\b[^>]+src=\"([^\"]+\\.(?:jpg|jpeg|png|webp)[^\"]*)\\\""
+],
+"title": [
+"\\btitle=\"([^\"]+)\\\""
+],
+"url": [
+"<a\\b[^>]*href=\"(/\\d+/[a-z0-9-]+/)\\\""
+]
+},
+"item": "(<a\\b[^>]*href=\"/\\d+/[a-z0-9-]+/\"[^>]*\\btitle=\"[^\"]*\"[\\s\\S]{0,600})"
+},
 "search_url": "https://trannyvideosxxx.com/search/video/?s={}"
 },
 {
@@ -1734,11 +1885,6 @@
 "base_url": "https://www.vikiporn.com",
 "id": "vikiporn",
 "search_url": "https://www.vikiporn.com/search/?q={}"
-},
-{
-"base_url": "https://vintagehunterporn.com/",
-"id": "vintagehunterporn",
-"search_url": "https://vintagehunterporn.com/?s={}"
 },
 {
 "base_url": "https://vintagepornfun.com",

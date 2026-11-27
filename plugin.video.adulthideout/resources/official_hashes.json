@@ -1,6 +1,6 @@
 {
     "addon_id": "plugin.video.adulthideout",
-    "generated_utc": "2026-11-27T22:39:47Z",
+    "generated_utc": "2026-11-27T23:13:36Z",
     "hash_algorithm": "sha256",
     "hashes": {
         "LICENSE.txt": "fc6e2e8c4b76f7ee65e8f6153e44d8a197ac992767582fd9cd01d393a38298cc",
@@ -9,7 +9,7 @@
         "default.py": "da97332e61420ef0eb43317cc094d36f215075367aaaf4b4ce2d13b7e46543bb",
         "resources/backup_restore.py": "502e0d14c85c1966d458fa31f4acda2c82b499c1a40eb1fed685ab556ae5f5b7",
         "resources/clear_cache.py": "d5e3fa53d14df8144d0e500d12a102da775c46f60fb342e8c63f26e132310443",
-        "resources/core_search_sources.json": "339e2d55ee2c72c76edda59b9facb8bfe719e6cdc9fd5c5ca522349836afa724",
+        "resources/core_search_sources.json": "00413a9cb750c69d0589a66053a07acd984faf17d8790c6cac94dcf10d164966",
         "resources/data/star_index.json.gz": "2a951a7226328206cbf1aa252e8a8189732853e88246c7005ddf9936911e6705",
         "resources/data/star_movies/0.json.gz": "693dde73505f7be563191d447aab3954027191303c83fe652dd8902467f5e4b0",
         "resources/data/star_movies/1.json.gz": "ea1b0896850f7bf55eceb1b490e0545a61d60bd6849e57fafdb9284a7fc4bd5d",
@@ -453,7 +453,7 @@
         "resources/resolver_options.py": "057c4b5604ea0fad7be5d2b04dbfc0b6f7e0cf83f976c71394d2ccd48d9af4a3",
         "resources/settings.xml": "77c17a75e9c541bf86d87f2d8cfb0944a9fa15651197ac300eb28917ca62e5cd",
         "resources/site_options.py": "0709214ee745291dde6e9f009493fbc5f27f7572e6cbbc44041ed1aed97b3786",
-        "resources/site_profiles.json": "99cfa1b0b26725b081417c150f6a9efb3f091c888e82a3797401934317750425",
+        "resources/site_profiles.json": "23ecec962621bf9289bba1cbd3bfd988844dc1e490e36e5b9d4809d014f0548f",
         "resources/website_catalog.json": "91c4848cf0c414251d9beb99894e5a0f9ff01adaa3a8f5492da3e57fcbcb157e",
         "resources/websites/123av.py": "c081908833918939465d2e0d27f29f46a166c202f361c86795a27c84381197e2",
         "resources/websites/321tube.py": "551d32f5d4a20887350b2e927afb39211163e8fbc6754017d61d913aa6609a1c",

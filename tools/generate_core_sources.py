@@ -118,6 +118,20 @@ PYTHON_ONLY = {
     "xxvideoss",
     "xxxtube",
     "yespornpleasexxx",
+    # Measured 2026-11-28 with tools/compare_core_search.py: the Core reaches these but finds
+    # under half of the module's videos, and a Core success with 0 results is never retried
+    # in Python, so Global Search lost them. WordPress API sites search the API in the module.
+    "bananamovies",
+    "deflr",
+    "fapello",
+    "empflix",
+    "hdporn92",
+    "hotmovies",
+    "letmejerk",
+    "pornez",
+    "rapelust",
+    "sexu",
+    "vintagehunterporn",
 }
 
 _TXXX_API = "{base}api/videos2.php?params={params}/relevance/60/search..1.all..&s={{}}"
@@ -207,7 +221,8 @@ def read_site(name, base_class):
     return None, None
 
 
-def main():
+def build_sources(python_only=PYTHON_ONLY, extra_profiles=None):
+    """(Core search entries, {site: reason skipped}). extra_profiles test profiles not yet saved."""
     sys.path.insert(0, ADDON)
     # Import installed packages before stubbing: they probe optional dependencies
     # (e.g. requests -> simplejson), and a stub for those breaks them.
@@ -229,12 +244,13 @@ def main():
     # Sites with the module's own patterns search in the Core even if PYTHON_ONLY lists them.
     with open(os.path.join(ADDON, "resources", "site_profiles.json"), encoding="utf-8") as handle:
         profiles = {k: v for k, v in json.load(handle).items() if not k.startswith("_")}
+    profiles.update(extra_profiles or {})
     sources, skipped = [], {}
     for filename in sorted(os.listdir(WEBSITES)):
         if not filename.endswith(".py") or filename == "__init__.py":
             continue
         name = filename[:-3]
-        if name in PYTHON_ONLY and name not in profiles:
+        if name in python_only and name not in profiles:
             skipped[name] = "Python only"
             continue
         entry = {"id": name}
@@ -254,7 +270,11 @@ def main():
             skipped[name] = "no usable search_url: {!r}".format(entry.get("search_url"))[:90]
             continue
         sources.append(entry)
+    return sources, skipped
 
+
+def main():
+    sources, skipped = build_sources()
     target = os.path.join(ADDON, "resources", "core_search_sources.json")
     with open(target, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(sources, handle, indent=0, sort_keys=True)
