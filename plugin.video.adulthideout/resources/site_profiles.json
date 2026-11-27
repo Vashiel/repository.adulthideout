@@ -17,6 +17,11 @@
   }
  },
  "abxxx": {},
+ "allpornstream": {
+  "profile": {
+   "item": "<div[^>]+data-thumb-id=\"[^\"]+\"[^>]+data-href=\"(?P<url>[^\"]+)\"[^>]+data-slug=\"[^\"]+\"[^>]+data-title=\"(?P<title>[^\"]+)\"[\\s\\S]*?<img[^>]+(?:src|srcSet)=\"(?P<thumb>[^\" ]+)"
+  }
+ },
  "anyporn": {
   "profile": {
    "item": "<a\\s+[^>]*href=[\"'](?P<url>/\\d+/)[\"'][^>]*>\\s*<img\\s+[^>]*data-original=[\"'](?P<thumb>[^\"']+)[\"'][^>]*alt=[\"'](?P<title>[^\"']+)[\"']"
@@ -56,6 +61,58 @@
     ],
     "duration": [
      "(?:duration|time)[^>]*>([^<]+)"
+    ]
+   }
+  }
+ },
+ "bondagevalley": {
+  "profile": {
+   "item": "<div\\b[^>]+class=[\"'][^\"']*video-wrapper[^\"']*[\"'][^>]*>([\\s\\S]{0,2600}?)</div>\\s*</div>\\s*</div>",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"'](https://bondagevalley\\.cc/watch/[^\"']+\\.html)[\"']"
+    ],
+    "title": [
+     "<img\\b[^>]+src=[\"'][^\"']+[\"'][^>]+alt=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]+src=[\"']([^\"']+)[\"'][^>]+alt="
+    ]
+   }
+  }
+ },
+ "borntobefuck": {
+  "profile": {
+   "item": "(<div\\b[^>]+class=[\"'][^\"']*\\bvideo\\b[\\s\\S]*?)(?=<div\\b[^>]+class=[\"'][^\"']*\\bvideo\\b|$)",
+   "fields": {
+    "url": [
+     "href=[\"']([^\"']+/watch/\\d+)"
+    ],
+    "title": [
+     "<h3[^>]*class=[\"'][^\"']*video-title[^\"']*[\"'][^>]*>(.*?)</h3>"
+    ],
+    "thumb": [
+     "<img\\b(?=[^>]*\\bclass=[\"'][^\"']*\\bthumbnail\\b)[^>]*\\bsrc=[\"']([^\"']+)"
+    ]
+   }
+  }
+ },
+ "cosplayporntube": {
+  "profile": {
+   "item": "(<div\\b[^>]*\\bid=[\"']post-\\d+[\"'][^>]*class=[\"'][^\"']*\\bitem\\b[\\s\\S]{0,3200}?)(?=<div\\b[^>]*\\bid=[\"']post-\\d+[\"']|$)",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*/video/[^\"']+/?)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]+href=[\"'][^\"']+/video/[^\"']+[\"'][^>]+title=[\"']([^\"']+)",
+     "class=[\"'][^\"']*title-wrap[^\"']*[\"'][^>]*>([\\s\\S]*?)</span>"
+    ],
+    "thumb": [
+     "background-image\\s*:\\s*url\\([\"']?([^)\"']+)"
+    ],
+    "duration": [
+     "class=[\"'][^\"']*video-info[^\"']*[\"'][^>]*>([^<]+)"
     ]
    }
   }
@@ -126,6 +183,30 @@
      "<img[^>]+src=[\"']([^\"']+)[\"']"
     ]
    }
+  }
+ },
+ "deutschepornos": {
+  "profile": {
+   "item": "<article\\b[^>]*>([\\s\\S]*?)</article>",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"'](https?://[^\"']*/video/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<header class=[\"']entry-header[\"']>[\\s\\S]*?<span>([^<]+)</span>",
+     "title=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "data-poster=[\"']([^\"']+)[\"']",
+     "poster=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]+src=[\"']([^\"']+)[\"']"
+    ]
+   }
+  }
+ },
+ "efukt": {
+  "profile": {
+   "item": "<a\\s+href=\"(?P<url>[^\"]+)\"\\s+title=\"(?P<title>[^\"]+)\"\\s+class=\"thumb\"\\s+style=\"background-image:\\s*url\\('?(?P<thumb>[^')]+)'?\\);\"\\s*>"
   }
  },
  "euroxxx": {
@@ -306,6 +387,11 @@
    }
   }
  },
+ "hqporner": {
+  "profile": {
+   "item": "<a href=\"(?P<url>/hdporn/[^\"]+)\".*?<img.*?src=\"(?P<thumb>[^\"]+)\".*?alt=\"(?P<title>[^\"]+)\".*?<span class=\"icon fa-clock-o meta-data\">(?P<duration>[^<]+)</span>"
+  }
+ },
  "hypnoporn": {
   "profile": {
    "item": "<div\\b[^>]*class=[\"'][^\"']*\\bitem\\b[^\"']*\\bpost\\b[^\"']*[\"'][^>]*>[\\s\\S]{0,3200}?</div>\\s*</div>",
@@ -344,6 +430,31 @@
    }
   }
  },
+ "ikisoda": {
+  "profile": {
+   "item": "(<div[^>]+class=\"[^\"]*is-item item[^\"]*\"[\\s\\S]*?<a[^>]+class=\"[^\"]*is-item-link-video[^\"]*\"[^>]+href=\"[^\"]+\"[\\s\\S]*?</div>\\s*</div>)",
+   "fields": {
+    "url": [
+     "<a[^>]+class=\"[^\"]*is-item-link-video[^\"]*\"[^>]+href=\"([^\"]*/videos/[^\"]+)\\\""
+    ],
+    "title": [
+     "<img[^>]+alt=\"([^\"]+)\\\"",
+     "\\stitle=\"([^\"]+)\\\""
+    ],
+    "thumb": [
+     "data-original=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-webp=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-src=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-thumb=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "poster=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "\\ssrc=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\""
+    ],
+    "duration": [
+     "<div[^>]+class=\"[^\"]*is-item-duration[^\"]*\"[^>]*>\\s*([^<]+)"
+    ]
+   }
+  }
+ },
  "internetchicks": {
   "profile": {
    "item": "<article\\b[^>]*class=[\"'][^\"']*\\bpost\\b[^\"']*[\"'][^>]*>(.*?)</article>",
@@ -378,6 +489,32 @@
    }
   }
  },
+ "javhdporn": {
+  "profile": {
+   "item": "(<article id=\"post-\\d+\"[^>]*class=\"[^\"]*thumb-block[^\"]*loop-video[^\"]*\"[\\s\\S]*?</article>)",
+   "fields": {
+    "url": [
+     "<a class=\"archive-entry\" href=\"(https://www\\.javhdporn\\.net/video/[^\"]+/?)\\\""
+    ],
+    "title": [
+     "<header[^>]*class=\"[^\"]*entry-header[^\"]*\"[^>]*>\\s*<span[^>]*>(.*?)</span>",
+     "<h[1-6][^>]*>\\s*<a[^>]*>(.*?)</a>"
+    ],
+    "thumb": [
+     "data-lazy-src=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-wpsrc=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-src=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-original=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "data-thumb=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "poster=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\"",
+     "\\ssrc=\"((?!data:)[^\"]+\\.(?:jpe?g|png|webp)[^\"]*)\""
+    ],
+    "duration": [
+     "<span class=\"duration\">\\s*([^<]+)\\s*</span>"
+    ]
+   }
+  }
+ },
  "javsubbed": {
   "profile": {
    "item": "<article[^>]*class=\"[^\"]*post[^\"]*\"[^>]*>(.*?)</article>",
@@ -396,6 +533,29 @@
    }
   }
  },
+ "javtiful": {
+  "profile": {
+   "item": "(<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"'][\\s\\S]*?(?=<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"']|$))",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*/video/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]+href=[\"'][^\"']*/video/[^\"']+[\"'][^>]*\\stitle=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\s(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\sdata-original=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-webp=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\ssrc=[\"'](?!data:)([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<(?:div|span)\\b[^>]*class=[\"'][^\"']*(?:duration|time)[^\"']*[\"'][^>]*>\\s*([\\d:]+)"
+    ]
+   }
+  }
+ },
  "justfullporn": {
   "profile": {
    "item": "<article\\b(?:(?!More Premium XXX Videos).)*?</article>",
@@ -408,6 +568,26 @@
     ],
     "title": [
      "<img[^>]+(?:data-src|src)=[\"'][^\"']+[\"'][^>]+alt=[\"']([^\"']+)"
+    ]
+   }
+  }
+ },
+ "mangoporn": {
+  "profile": {
+   "item": "<article\\b[^>]*>([\\s\\S]*?)</article>",
+   "fields": {
+    "url": [
+     "href=[\"']([^\"']+/(?:movies|xxxclips)/[^\"']+/)[\"']"
+    ],
+    "title": [
+     "<h3\\b[^>]*class=[\"'][^\"']*\\btitle\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)</h3>",
+     "<img\\b[^>]*(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\bdata-wpfc-original-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bdata-original=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
     ]
    }
   }
@@ -492,6 +672,29 @@
    "item": "<div id=\"post-\\d+\"[^>]*class=\"[^\"]*video-item[^\"]*\".+?<img[^>]+src=\"(?P<thumb>[^\"]+)\".+?<h[23]><a href=\"(?P<url>https://tube\\.perverzija\\.com/(?!tag/|studio/|featured-scenes/)[^\"]+/)\"[^>]*title=\"(?P<title>[^\"]+)\""
   }
  },
+ "pimpbunny": {
+  "profile": {
+   "item": "(<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"'][\\s\\S]*?(?=<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"']|$))",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*/videos/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]+href=[\"'][^\"']*/videos/[^\"']+[\"'][^>]*\\stitle=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\s(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\sdata-original=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-webp=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\ssrc=[\"'](?!data:)([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<(?:div|span)\\b[^>]*class=[\"'][^\"']*(?:duration|time)[^\"']*[\"'][^>]*>\\s*([\\d:]+)"
+    ]
+   }
+  }
+ },
  "porn00": {},
  "porn300": {
   "profile": {
@@ -572,6 +775,29 @@
     ],
     "duration": [
      "<div[^>]+class=\"[^\"]*video-length[^\"]*\"[^>]*>(.*?)</div>"
+    ]
+   }
+  }
+ },
+ "pornmike": {
+  "profile": {
+   "item": "(<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"'][\\s\\S]*?(?=<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"']|$))",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*/videos/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]+href=[\"'][^\"']*/videos/[^\"']+[\"'][^>]*\\stitle=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\s(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\sdata-original=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-webp=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\ssrc=[\"'](?!data:)([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<(?:div|span)\\b[^>]*class=[\"'][^\"']*(?:duration|time)[^\"']*[\"'][^>]*>\\s*([\\d:]+)"
     ]
    }
   }
@@ -766,6 +992,11 @@
    }
   }
  },
+ "theclassicporn": {
+  "profile": {
+   "item": "<a\\b[^>]+href=\"(?P<url>/videos/\\d+/[^\"]+/)\"[^>]*title=\"(?P<title>[^\"]+)\"[^>]*>[\\s\\S]*?<img\\b[^>]+src=\"(?P<thumb>[^\"]+)\\\""
+  }
+ },
  "tnaflix": {
   "profile": {
    "item": "<div[^>]+data-vid=\"\\d+\"[^>]*>(.*?)</div>\\s*</div>",
@@ -878,6 +1109,29 @@
  "xcafe": {
   "profile": {
    "item": "<a href=\"(?P<url>https://xcafe\\.com/\\d+/)\"[^>]*>\\s*<img[^>]+src=\"(?P<thumb>https://i\\.xcafe\\.com/[^\"]+)\"[^>]+alt=\"(?P<title>[^\"]+)\""
+  }
+ },
+ "xozilla": {
+  "profile": {
+   "item": "(<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"'][\\s\\S]*?(?=<div\\b[^>]+class=[\"'][^\"']*(?:item|thumb|video)[^\"']*[\"']|$))",
+   "fields": {
+    "url": [
+     "<a\\b[^>]+href=[\"']([^\"']*/videos?/[^\"']+)[\"']"
+    ],
+    "title": [
+     "<a\\b[^>]+href=[\"'][^\"']*/videos?/[^\"']+[\"'][^>]*\\stitle=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\s(?:alt|title)=[\"']([^\"']+)[\"']"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\sdata-original=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-webp=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\sdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\ssrc=[\"'](?!data:)([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<(?:div|span)\\b[^>]*class=[\"'][^\"']*(?:duration|time)[^\"']*[\"'][^>]*>\\s*([\\d:]+)"
+    ]
+   }
   }
  },
  "xtapes": {
