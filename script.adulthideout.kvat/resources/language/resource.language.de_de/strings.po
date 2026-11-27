@@ -136,3 +136,31 @@ msgstr "Detailprüfung"
 msgctxt "#30044"
 msgid "Runs a fast screen first, then inspects useful folders only for suspicious websites."
 msgstr "Prüft Websites, Auflistungen, Vorschaubilder und testet für jede Seite die Stream-Auflösung und Erreichbarkeit des Video-Streams."
+
+msgctxt "#30045"
+msgid "Needs repair"
+msgstr "Reparatur nötig"
+
+msgctxt "#30046"
+msgid "Hints"
+msgstr "Hinweise"
+
+msgctxt "#30047"
+msgid "no videos listed"
+msgstr "keine Videos in der Liste"
+
+msgctxt "#30048"
+msgid "playback broken"
+msgstr "Abspielen kaputt"
+
+msgctxt "#30049"
+msgid "website not reachable"
+msgstr "Website nicht erreichbar"
+
+msgctxt "#30050"
+msgid "test timed out"
+msgstr "Test abgebrochen (Zeitlimit)"
+
+msgctxt "#30051"
+msgid "Details"
+msgstr "Details"

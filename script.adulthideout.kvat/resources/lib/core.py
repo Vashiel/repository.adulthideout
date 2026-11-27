@@ -810,7 +810,8 @@ def run_core_batch(sites, mode="quick", concurrency=20, timeout_ms=10000):
     }
 
 
-# 32 parallel tests overloaded a phone, so fast sites timed out.
+# 32 parallel tests overloaded a phone, so fast sites timed out. On an 8-core PC 32 took as
+# long as 16: every site got twice as slow, so the count is not the limit.
 PARALLEL_SITES = 16
 SITE_TIMEOUT = 90
 

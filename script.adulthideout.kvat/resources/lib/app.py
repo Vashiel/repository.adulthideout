@@ -217,9 +217,48 @@ def summary_message(summary):
     )
 
 
+# Plain reason for the repair list, by the first failing check.
+REPAIR_REASONS = (
+    ("reachable", 30049, "website not reachable"),
+    ("videos", 30047, "no videos listed"),
+    ("playback", 30048, "playback broken"),
+)
+
+
+def repair_lines(sites):
+    """One line per website that needs a repair, then one per website with hints only."""
+    repairs, hints = [], []
+    for item in sites:
+        status = item.get("status")
+        label = item.get("label") or item.get("site")
+        checks = item.get("checks") or {}
+        if status in ("FAILED", "TIMEOUT"):
+            reason, detail = "", ""
+            if status == "TIMEOUT":
+                reason = text(30050, "test timed out")
+            for name, label_id, fallback in REPAIR_REASONS:
+                entry = checks.get(name) or {}
+                if not reason and entry.get("status") == "FAILED":
+                    reason, detail = text(label_id, fallback), sanitize_text(entry.get("detail"))
+            if not reason:
+                detail = sanitize_text(item.get("error") or "; ".join((item.get("listing") or {}).get("messages") or []))
+                reason = text(30048, "playback broken") if "stream" in detail.lower() else text(30047, "no videos listed")
+            repairs.append("{}  -  {}{}".format(label, reason, ": " + detail[:90] if detail else ""))
+        elif status == "WARNING":
+            names = [name for name in CHECK_ORDER if name != "core" and (checks.get(name) or {}).get("status") not in (None, "PASS")]
+            hints.append("{}  -  {}".format(label, ", ".join(names) or sanitize_text(item.get("error"))[:90]))
+    return repairs, hints
+
+
 def show_report(report, path=""):
     summary = report.get("summary") or report_summary(report.get("sites") or [])
     lines = [summary_message(summary), ""]
+    repairs, hints = repair_lines(report.get("sites") or [])
+    if repairs:
+        lines.extend(["{} ({})".format(text(30045, "Needs repair"), len(repairs))] + repairs + [""])
+    if hints:
+        lines.extend(["{} ({})".format(text(30046, "Hints"), len(hints))] + hints + [""])
+    lines.extend([text(30051, "Details"), ""])
     problem_sites = [
         item for item in report.get("sites") or []
         if item.get("status") not in ("PASS", "IGNORED")

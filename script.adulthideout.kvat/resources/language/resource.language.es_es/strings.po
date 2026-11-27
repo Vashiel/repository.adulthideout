@@ -136,3 +136,31 @@ msgstr "Comprobación detallada"
 msgctxt "#30044"
 msgid "Runs a fast screen first, then inspects useful folders only for suspicious websites."
 msgstr "Primero realiza una comprobación rápida y después inspecciona carpetas útiles solo en los sitios sospechosos."
+
+msgctxt "#30045"
+msgid "Needs repair"
+msgstr "Necesita reparación"
+
+msgctxt "#30046"
+msgid "Hints"
+msgstr "Avisos"
+
+msgctxt "#30047"
+msgid "no videos listed"
+msgstr "no hay vídeos en la lista"
+
+msgctxt "#30048"
+msgid "playback broken"
+msgstr "la reproducción falla"
+
+msgctxt "#30049"
+msgid "website not reachable"
+msgstr "sitio web no accesible"
+
+msgctxt "#30050"
+msgid "test timed out"
+msgstr "prueba agotó el tiempo"
+
+msgctxt "#30051"
+msgid "Details"
+msgstr "Detalles"
