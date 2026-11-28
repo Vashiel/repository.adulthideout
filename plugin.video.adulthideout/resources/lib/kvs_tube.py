@@ -182,7 +182,10 @@ class KVSTubeWebsite(BaseWebsite):
         return thumb
 
     def _include_video_block(self, block):
-        return True
+        # KVS marks members-only videos with class "private" on the card; they never play for guests.
+        opening_tag = (block or "").split(">", 1)[0]
+        classes = re.search(r'class=["\']([^"\']+)', opening_tag, re.IGNORECASE)
+        return not classes or "private" not in classes.group(1).lower().split()
 
     def _extract_videos(self, html_content):
         videos = []

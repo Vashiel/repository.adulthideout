@@ -1,6 +1,6 @@
 {
     "addon_id": "plugin.video.adulthideout",
-    "generated_utc": "2026-11-28T16:15:42Z",
+    "generated_utc": "2026-11-28T16:24:08Z",
     "hash_algorithm": "sha256",
     "hashes": {
         "LICENSE.txt": "fc6e2e8c4b76f7ee65e8f6153e44d8a197ac992767582fd9cd01d393a38298cc",
@@ -52,7 +52,7 @@
         "resources/lib/global_search.py": "85e6ec48c3e438c39ea8fae97634793fbdb3bb9af2fe4723391185588d0259dc",
         "resources/lib/host_links.py": "30db556355b9db04dda3666603182c6ebc40b89f3d46dec12e16bea88cf44271",
         "resources/lib/json_store.py": "a4e3ac1513a546cea440b6458ee508f2848f391f252f14faa690e81fed7e6874",
-        "resources/lib/kvs_tube.py": "f7b33c17ca80b3260c5ea082bc8306471199450dd8ed64328ce5cc8d657b021f",
+        "resources/lib/kvs_tube.py": "366ed96f549c73276f67924df011f19a7b9754f74a9aed526384b8dad2761deb",
         "resources/lib/lookup_info.py": "8cfcdb1fbf70f32c8bc475ddc516ee99e419511bd915879e02ba548dd6cba335",
         "resources/lib/movie_cards.py": "90c3bb3ddc26cf615ae303b7112f418ead1e791a391d2c113979015c121c3886",
         "resources/lib/official_source.py": "d62e7be4ae35d364e2e3b1a3c657749bdc7dce55429feacdc5fad03429300720",
@@ -81,7 +81,7 @@
         "resources/lib/resolvers/mixdrop_resolver.py": "49f1a4f1f03f22748244de63de32648172072f90664569952e7984a50082e855",
         "resources/lib/resolvers/mydaddy_resolver.py": "8ab843c45b299024cd27c7bb97179127f586c10a463c794e3613f34a31e58e82",
         "resources/lib/resolvers/recordplay_resolver.py": "ceca515205b201d863ba5677ecaa81f154dd0bdaa316de03f238b1d10835568a",
-        "resources/lib/resolvers/resolver.py": "60f083ed81549d7cefdc3cd31c92de26bfb059e6ba38e95dbb92b8ee8e133738",
+        "resources/lib/resolvers/resolver.py": "8a8a7f3bb86c180f3ac5c18dacb87efab23ea509b1b88f2fe6df298a00d7cf7b",
         "resources/lib/resolvers/resolver_utils.py": "97be4a118ecf24b8e8218e436ae6ec37e927ee4c2003a112f8fad1ec87acfd8b",
         "resources/lib/resolvers/streamtape_resolver.py": "4fa875f1b37205343200ed629805c13b481deee616b045d58f30433b81e8073d",
         "resources/lib/resolvers/tubexplayer_resolver.py": "e005f43ad7c19a01fd2b8b97eea149d72afadd852adf4f85c08554349103d2ad",

@@ -84,7 +84,7 @@ RESOLVERS = [
         "setting": "resolver_enable_doodstream",
         "module": "doodstream_resolver",
         "hosts": (
-            "dood", "dooood", "dsvplay", "myvidplay", "playmogo.com", "vide0.net",
+            "dood", "dooood", "dsvplay", "ds2play", "myvidplay", "playmogo.com", "vide0.net",
             "dood.stream", "dood.li", "doodstream.link", "doodstream.co",
             "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com",
         ),
