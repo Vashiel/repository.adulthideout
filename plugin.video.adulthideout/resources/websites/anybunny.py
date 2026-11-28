@@ -31,8 +31,32 @@ class AnyBunny(BaseWebsite):
         return self.base_url + "/new/all", "AnyBunny"
 
     def _get(self, url, referer=None):
-        return fetch_text(url, headers={"User-Agent": UA, "Referer": referer or self.base_url + "/"},
-                          logger=self.logger, timeout=20) or ""
+        headers = {"User-Agent": UA, "Referer": referer or self.base_url + "/"}
+        cookies = self._visitor_cookies()
+        if cookies:
+            headers["Cookie"] = cookies
+        return fetch_text(url, headers=headers, logger=self.logger, timeout=20) or ""
+
+    def _visitor_cookies(self):
+        """Cookies of a returning visitor; without them every list links one stand-in video (/too/).
+
+        The site sets chfcook ("<ts>-<id>") on the first request; a browser then sends
+        chcook ("<ts+1>-<id>") and pop_ad=1, measured 2026-11-28.
+        """
+        if getattr(self, "_cookie_header", None) is None:
+            self._cookie_header = ""
+            try:
+                import requests
+                session = requests.Session()
+                session.get(self.base_url + "/", headers={"User-Agent": UA}, timeout=20)
+                stamp, _, visitor = (session.cookies.get("chfcook") or "").partition("-")
+                if stamp.isdigit() and visitor:
+                    session.cookies.set("chcook", "{}-{}".format(int(stamp) + 1, visitor), path="/")
+                    session.cookies.set("pop_ad", "1", path="/")
+                self._cookie_header = "; ".join("{}={}".format(k, v) for k, v in session.cookies.items())
+            except Exception as exc:
+                self.logger.warning("[AnyBunny] visitor cookies failed: %s", exc)
+        return self._cookie_header
 
     def process_content(self, url, page=1):
         if not url or url == "BOOTSTRAP" or url.rstrip("/") == self.base_url:

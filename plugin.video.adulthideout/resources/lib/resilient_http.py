@@ -54,7 +54,7 @@ def fetch_text(
 
     # 1. Primary path: High-speed Rust Core Engine with browser-compatible session handling
     try:
-        from resources.lib.core_transport import _CORE_OWNED_HEADERS, english_unless_set, record
+        from resources.lib.core_transport import _CORE_OWNED_HEADERS, _cookie_list, english_unless_set, record
 
         # Session headers like "Accept-Encoding: gzip" make sites send bodies the Core cannot unpack.
         core_headers = english_unless_set(
@@ -65,6 +65,8 @@ def fetch_text(
             "url": url,
             "maxTimeout": int(timeout * 1000),
             "headers": core_headers,
+            # The Core sets the Cookie header itself; a caller's own cookies go in as a list.
+            "cookies": _cookie_list(next((v for k, v in request_headers.items() if k.lower() == "cookie"), ""), url),
         }
         resp = requests.post(CORE_ENDPOINT, json=req_body, timeout=max(3.0, float(timeout) + 1.5))
         if resp.status_code == 200:

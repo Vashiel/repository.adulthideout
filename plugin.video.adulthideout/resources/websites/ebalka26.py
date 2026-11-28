@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import base64
+import hashlib
 import html
 import os
 import re
@@ -35,6 +37,38 @@ class Ebalka26(KVSTubeWebsite):
         )
         self.icon = os.path.join(self.addon.getAddonInfo("path"), "resources", "logos", "ebalka26.png")
         self.icons["default"] = self.icon
+
+    def _get(self, url, referer=None, max_retries=None):
+        self._pass_cookie_check()
+        return super()._get(url, referer=referer, max_retries=max_retries)
+
+    def _pass_cookie_check(self):
+        """Sets the vh_h/vh_e cookies the site's 403 page computes in JavaScript (2026-11).
+
+        vh_h = base64url(md5(expiry|ip_prefix|secret)), vh_e = expiry; all three come with the page.
+        """
+        if getattr(self, "_vh_checked", False):
+            return
+        self._vh_checked = True
+        try:
+            from resources.lib.core_transport import bypass
+            with bypass():  # the page must come from this client's own IP
+                page = self.session.get(self.base_url, headers=self._headers(), timeout=15)
+            if page.status_code != 403 or "vh_h=" not in page.text:
+                return
+            values = {key: re.search(r'\b{}="([^"]*)"'.format(key), page.text) for key in ("D", "P", "S")}
+            now = re.search(r'N=Math\.floor\(([\d.]+)\)', page.text)
+            ttl = re.search(r'\bT=(\d+)', page.text)
+            if not (all(values.values()) and now and ttl):
+                return
+            expiry = int(float(now.group(1))) + int(ttl.group(1))
+            secret = "{}|{}|{}".format(expiry, values["P"].group(1), values["S"].group(1))
+            digest = hashlib.md5(secret.encode("latin-1")).digest()
+            domain = values["D"].group(1)
+            self.session.cookies.set("vh_h", base64.urlsafe_b64encode(digest).decode("ascii").rstrip("="), domain=domain, path="/")
+            self.session.cookies.set("vh_e", str(expiry), domain=domain, path="/")
+        except Exception as exc:
+            self.logger.warning("[ebalka26] cookie check failed: %s", exc)
 
     def _is_video_href(self, href):
         return bool(href and re.search(r'/videos/\d+/', href))
