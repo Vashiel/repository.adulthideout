@@ -1,6 +1,6 @@
 {
     "addon_id": "plugin.video.adulthideout",
-    "generated_utc": "2026-11-27T23:19:34Z",
+    "generated_utc": "2026-11-28T00:09:13Z",
     "hash_algorithm": "sha256",
     "hashes": {
         "LICENSE.txt": "fc6e2e8c4b76f7ee65e8f6153e44d8a197ac992767582fd9cd01d393a38298cc",
@@ -36,7 +36,7 @@
         "resources/language/resource.language.it_it/strings.po": "1ff27dd35825891ca8679ee1e106f4ba94a1e7b86d1a53a603a4a48189a52f5f",
         "resources/lib/base_website.py": "17c869d0ea3fcccd8d26f85e46ba0267bbae38e87bc32cdac2daae3cf7c24062",
         "resources/lib/cam_favorites.py": "ff52daf783766d9dcb6b837a3edc96258484c92de1ece76800b12d2076a813e7",
-        "resources/lib/core_transport.py": "bd96e8c4cfa77f1fb3f5af42a23f07cc3817f7d451dc17a2879d084a56dfeaca",
+        "resources/lib/core_transport.py": "ee48fb7607ed8e29629f55c7496b7b01e90c9aead2069336a4a5a0eeaeda86d0",
         "resources/lib/cyrillic_utils.py": "6166325d7899c4c3075523f259a0890a8d595f42853f54f98fb7c9add43bbe8b",
         "resources/lib/days_network.py": "e20142afde9bea5b391ddc246f91fe6acd7de351b2a1731e14f54769497a1baa",
         "resources/lib/decoders/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

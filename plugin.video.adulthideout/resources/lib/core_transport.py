@@ -227,9 +227,46 @@ def _urllib_response(request, solution):
     return response
 
 
+# TLS 1.2 ciphers in a browser's order. Cloudflare in front of several video CDNs answers the
+# exact TLS hello of urllib3's default context with "Just a moment..." (HTTP 403), measured
+# 2026-11-28 with Kodi's Python 3.8 / OpenSSL 1.1.1 on 85po, fuqer and others.
+_BROWSER_CIPHERS = (
+    "ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:"
+    "ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:"
+    "ECDHE-RSA-AES128-SHA:ECDHE-RSA-AES256-SHA:AES128-GCM-SHA256:AES256-GCM-SHA384:AES128-SHA:AES256-SHA"
+)
+
+
+def _install_browser_tls():
+    """Gives urllib3's own TLS contexts a browser-like hello: browser cipher order, session
+    tickets on, no post-handshake auth. Contexts a caller builds itself (cloudscraper) stay as
+    they are; certificate checks are untouched."""
+    try:
+        import ssl
+        import urllib3.connection as connection
+    except Exception:
+        return
+    original = getattr(connection, "create_urllib3_context", None)
+    if original is None or getattr(original, "_adulthideout_browser_tls", False):
+        return
+
+    def create_context(*args, **kwargs):
+        if not kwargs.get("ciphers"):
+            kwargs["ciphers"] = _BROWSER_CIPHERS
+        context = original(*args, **kwargs)
+        context.options &= ~getattr(ssl, "OP_NO_TICKET", 0)
+        if hasattr(context, "post_handshake_auth"):
+            context.post_handshake_auth = False
+        return context
+
+    create_context._adulthideout_browser_tls = True
+    connection.create_urllib3_context = create_context
+
+
 def install():
     """Hooks requests and urllib once per process. Safe to call repeatedly."""
     global _INSTALLED, _ORIGINAL_SEND, _ORIGINAL_OPEN
+    _install_browser_tls()
     if _INSTALLED:
         return
     import urllib.request
