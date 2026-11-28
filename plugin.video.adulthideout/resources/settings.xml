@@ -86,7 +86,7 @@
     <setting id="pornmike_sort_by" type="enum" label="30004" values="Newest|Most Viewed|Top Rated" default="0" visible="false" />
     <setting id="pornavhd_sort_by" type="enum" label="30004" values="Newest|Best|Most Viewed|Longest|Random" default="0" visible="false" />
     <setting id="internetchicks_sort_by" type="enum" label="30004" values="Latest|Trending" default="0" visible="false" />
-    <setting id="thothub_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated|Longest" default="0" visible="false" />
+    <setting id="thothub_sort_by" type="enum" label="30004" values="Most Viewed|Top Rated|Latest" default="0" visible="false" />
     <setting id="allowflash_sort_by" type="enum" label="30004" values="Newest|Trending" default="0" visible="false" />
     <setting id="cosplayporntube_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated" default="0" visible="false" />
     <setting id="cumdrinkingclips_sort_by" type="enum" label="30004" values="Newest|Best|Most Viewed|Longest" default="0" visible="false" />

@@ -10,12 +10,11 @@ from resources.lib.thumb_proxy import build_thumb_url
 
 class ThotHub(KVSTubeWebsite):
     label = "ThotHub"
-    sort_options = ["Most Viewed", "Top Rated", "Latest", "Longest"]
+    sort_options = ["Most Viewed", "Top Rated", "Latest"]
     sort_paths = {
         "Most Viewed": "/most-popular/",
         "Top Rated": "/top-rated/",
         "Latest": "/latest-updates/",
-        "Longest": "/longest/",
     }
     categories_path = "/categories/"
     models_path = "/models/"
@@ -23,6 +22,8 @@ class ThotHub(KVSTubeWebsite):
     category_path_markers = ("/categories/", "/models/", "/tags/")
     next_page_full_count = 24
     use_playback_proxy = True
+    diagnostics_use_playback_proxy = True
+    verify_player_variants = True
 
     def __init__(self, addon_handle, addon=None):
         super().__init__(
@@ -48,7 +49,7 @@ class ThotHub(KVSTubeWebsite):
 
     def _is_top_listing(self, url):
         path = urllib.parse.urlparse(url or self.base_url).path.rstrip("/")
-        return path in ("", "/latest-updates", "/most-popular", "/top-rated", "/longest")
+        return path in ("", "/latest-updates", "/most-popular", "/top-rated")
 
     def _include_video_block(self, block):
         lowered = (block or "").lower()

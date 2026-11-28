@@ -1,4 +1,6 @@
 import contextlib
+import hashlib
+import http.client
 import importlib
 import inspect
 import json
@@ -12,6 +14,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import Counter
 from datetime import datetime, timezone
 
 import xbmc
@@ -41,6 +44,10 @@ except Exception:
 
 ADDON_ID = "script.adulthideout.kvat"
 TARGET_ADDON_ID = "plugin.video.adulthideout"
+THUMB_SAMPLE_POSITIONS = (0, 8, 4, 2, 6, 1, 3, 5, 7)
+THUMB_MIN_SAMPLES = 5
+THUMB_SAMPLE_BUDGET = 6.0
+THUMB_READ_LIMIT = 8193
 
 try:
     _target_obj = xbmcaddon.Addon(TARGET_ADDON_ID)
@@ -79,6 +86,7 @@ JOBS_PATH = os.path.join(PROFILE_PATH, "jobs")
 COLOR_TAG_RE = re.compile(r"\[/?COLOR(?:\s+[^\]]+)?\]", re.IGNORECASE)
 STYLE_TAG_RE = re.compile(r"\[/?(?:B|I|LIGHT|UPPERCASE|LOWERCASE)\]", re.IGNORECASE)
 URL_RE = re.compile(r"https?://([^/\s|]+)(?:[^\s]*)?", re.IGNORECASE)
+RELATIVE_REQUEST_URL_RE = re.compile(r"(\burl:[ \t]*)/[^\s'\"]+", re.IGNORECASE)
 SECRET_RE = re.compile(
     r"(?i)\b(authorization|cookie|token|signature|sig|key|password)\s*[:=]\s*([^&,;\s]+)"
 )
@@ -382,47 +390,36 @@ def unwrap_image_url(url):
     return value
 
 
-def probe_thumbnail(url):
+def probe_thumbnail(url, timeout=3.0):
     if not url:
         return {"status": "missing"}
     source = unwrap_image_url(url)
     request_source, separator, encoded_headers = source.partition("|")
     supplied_headers = dict(urllib.parse.parse_qsl(encoded_headers)) if separator else {}
     handle = None
+    complete = True
     try:
-        handle = xbmcvfs.File(source)
-        data = handle.readBytes(128)
-        if not data and request_source.startswith(("http://", "https://")):
+        if request_source.startswith(("http://", "https://")):
             parsed = urllib.parse.urlsplit(request_source)
             headers = {
-                "User-Agent": (
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    "Chrome/134.0.0.0 Safari/537.36"
-                ),
                 "Referer": "{}://{}/".format(parsed.scheme, parsed.netloc),
                 "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
                 "Accept-Encoding": "identity",
             }
             headers.update(supplied_headers)
-            last_error = None
-            for attempt in range(3):
-                try:
-                    request = urllib.request.Request(request_source, headers=headers)
-                    with urllib.request.urlopen(request, timeout=10) as response:
-                        data = response.read(128)
-                    if data:
-                        break
-                except urllib.error.HTTPError as exc:
-                    last_error = exc
-                    if exc.code < 500 and exc.code != 429:
-                        raise
-                except urllib.error.URLError as exc:
-                    last_error = exc
-                if attempt < 2:
-                    time.sleep(0.4 * (attempt + 1))
-            if not data and last_error is not None:
-                raise last_error
+            # Use the image URL directly, with a timeout and no page resolver or retries.
+            try:
+                from resources.lib.core_transport import bypass
+            except ImportError:
+                bypass = contextlib.nullcontext
+            with bypass():
+                request = urllib.request.Request(request_source, headers=headers)
+                with urllib.request.urlopen(request, timeout=timeout) as response:
+                    data = response.read(THUMB_READ_LIMIT)
+                    complete = getattr(response, "status", 200) != 206
+        else:
+            handle = xbmcvfs.File(source)
+            data = handle.readBytes(THUMB_READ_LIMIT)
         if not data:
             return {"status": "failed", "error": "empty response"}
         if isinstance(data, str):
@@ -430,7 +427,11 @@ def probe_thumbnail(url):
         prefix = bytes(data[:32]).lstrip().lower()
         if prefix.startswith((b"<html", b"<!doctype", b"<script")):
             return {"status": "failed", "error": "HTML returned instead of image data"}
-        return {"status": "loaded", "bytes_checked": len(data)}
+        result = {"status": "loaded", "bytes_checked": len(data)}
+        # Compare complete small images only; large images can share the same prefix.
+        if complete and len(data) < THUMB_READ_LIMIT:
+            result["fingerprint"] = hashlib.sha256(data).hexdigest()
+        return result
     except Exception as exc:
         return {"status": "failed", "error": sanitize_text(exc)}
     finally:
@@ -441,7 +442,7 @@ def probe_thumbnail(url):
                 pass
 
 
-def inspect_listing(site, verify_thumbnail=True, deep=False):
+def inspect_listing(site, verify_thumbnail=True, deep=False, icon=""):
     started = time.time()
     root_items = get_directory(website_url(site))
     inspected_items = list(root_items)
@@ -471,21 +472,8 @@ def inspect_listing(site, verify_thumbnail=True, deep=False):
                 queue.extend((child, depth + 1) for child in useful_child_folders(child_items))
 
     folders = [item for item in root_items if is_folder_item(item)]
-    thumbnail = {"status": "missing"}
-    if videos:
-        # The 5th video first: the first ones are often promoted or pinned and not typical.
-        for attempt, video in enumerate(videos[4:5] + videos[:3], start=1):
-            thumbnail_url = thumbnail_from_item(video)
-            if not thumbnail_url:
-                continue
-            thumbnail = (
-                probe_thumbnail(thumbnail_url)
-                if verify_thumbnail
-                else {"status": "present"}
-            )
-            thumbnail["attempts"] = attempt
-            if thumbnail.get("status") not in ("missing", "failed"):
-                break
+    thumbs = [thumbnail_from_item(item) for item in videos]
+    thumbnail = check_thumbnails(thumbs, icon=icon, verify=verify_thumbnail)
 
     status = "PASS"
     messages = []
@@ -498,10 +486,10 @@ def inspect_listing(site, verify_thumbnail=True, deep=False):
             "no playable video found after inspecting useful folders"
             if deep else "no playable video found in the inspected listing"
         )
-    if videos and thumbnail.get("status") in ("missing", "failed"):
+    if videos and thumbnail["check"]["status"] == "WARNING":
         if status == "PASS":
             status = "WARNING"
-        messages.append("video thumbnail could not be loaded")
+        messages.append(thumbnail["check"]["detail"])
 
     return {
         "status": status,
@@ -514,7 +502,7 @@ def inspect_listing(site, verify_thumbnail=True, deep=False):
         "thumbnail": thumbnail,
         "messages": messages,
         "playback_urls": [str(item.get("file") or "") for item in videos],
-        "video_thumbs": [thumbnail_from_item(item) for item in videos],
+        "video_thumbs": thumbs,
         "buttons": [
             (clean_label(item.get("label")), query.get("mode", ""), query.get("url", ""))
             for item in root_items if is_folder_item(item)
@@ -1091,6 +1079,38 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
         }
 
 
+def _probe_playback_proxy(inst, page_url, stream_url, stream_headers):
+    controller = None
+    connection = None
+    result = {"status": "FAILED", "via": "playback_proxy", "stream_url": sanitize_text(stream_url)}
+    try:
+        controller = inst.create_playback_proxy(page_url, stream_url, stream_headers)
+        local = urllib.parse.urlsplit(controller.start())
+        if local.scheme != "http" or local.hostname not in ("127.0.0.1", "localhost", "::1") or not local.port:
+            return dict(result, error="Playback proxy did not provide a loopback URL")
+
+        # Connect directly to the playback proxy without Kodi or system HTTP proxies.
+        connection = http.client.HTTPConnection(local.hostname, local.port, timeout=15)
+        path = urllib.parse.urlunsplit(("", "", local.path or "/", local.query, ""))
+        connection.request("GET", path, headers={"Range": "bytes=0-511"})
+        with connection.getresponse() as response:
+            result["http_status"] = response.status
+            if response.status not in (200, 206):
+                return dict(result, error="Playback proxy returned HTTP {}".format(response.status))
+            data = response.read(512)
+            if len(data) < 12 or data[4:8] not in (b"ftyp", b"styp", b"moov", b"mdat", b"wide"):
+                return dict(result, error="Playback proxy did not return MP4 data")
+            return dict(result, status="PASS", content_type=response.getheader("Content-Type", ""),
+                        bytes_verified=len(data))
+    except Exception as exc:
+        return dict(result, error="Playback proxy check failed: {}".format(sanitize_text(exc)))
+    finally:
+        if connection is not None:
+            connection.close()
+        if controller is not None:
+            controller.stop()
+
+
 def resolve_and_probe_stream(site, playback_url):
     if not playback_url:
         return {"status": "FAILED", "error": "No playable video found to test"}
@@ -1120,6 +1140,7 @@ def resolve_and_probe_stream(site, playback_url):
 
     stream_url = None
     stream_headers = {}
+    use_playback_proxy = getattr(inst, "diagnostics_use_playback_proxy", False)
 
     # 1. Try resolve_recording_stream
     resolver = getattr(inst, "resolve_recording_stream", None)
@@ -1140,7 +1161,7 @@ def resolve_and_probe_stream(site, playback_url):
 
     # 2. Fallback to play_video with intercepted xbmcplugin.setResolvedUrl
     captured = {}
-    if not stream_url:
+    if not stream_url and not use_playback_proxy:
         play_video_fn = getattr(inst, "play_video", None)
         if play_video_fn and callable(play_video_fn):
             def mock_set_resolved(handle=None, succeeded=True, item=None, listitem=None, *args, **kwargs):
@@ -1173,6 +1194,9 @@ def resolve_and_probe_stream(site, playback_url):
             "status": "FAILED",
             "error": "Stream resolution failed (scraper could not resolve stream)",
         }
+
+    if use_playback_proxy:
+        return _probe_playback_proxy(inst, page_url, stream_url, stream_headers)
 
     probe = probe_stream_reachability(stream_url, headers=stream_headers)
     if probe.get("status") != "PASS" and ("127.0.0.1" in stream_url or "localhost" in stream_url):
@@ -1230,6 +1254,7 @@ def _language_marker(url):
 # Sites written in their own language; German and Russian pages are what they are (checked 2026-11-28).
 NATIVE_LANGUAGE = {
     "deutschepornos": "de", "porno24": "de", "pornoaffe": "de", "pornoente": "de", "pornohirsch": "de",
+    "borntobefuck": "de",
     "ebalka26": "ru", "hotmovies": "ru", "mixporn": "ru", "pezdwood": "ru", "pornofeya": "ru",
     "ruporno": "ru", "terebon": "ru", "x24video": "ru", "yabuchka": "ru",
     "akih": "th", "javrate": "zh-tw",
@@ -1315,11 +1340,15 @@ def is_placeholder_thumb(source, icon=""):
     return not (os.path.isfile(source) and os.path.getsize(source) > 0)
 
 
-def check_thumbnails(thumbs, probe, icon=""):
+def check_thumbnails(thumbs, icon="", verify=True):
     sources = [_thumb_source(thumb) for thumb in thumbs]
-    if not sources:
-        return make_check("FAILED", "no videos to check")
     total = len(sources)
+    summary = {"status": "missing", "attempts": 0, "loaded": 0, "failed": 0, "placeholders": 0}
+    if not sources:
+        return dict(summary, check=make_check("FAILED", "no videos to check"))
+
+    counts = Counter(sources)
+    icon = _thumb_source(icon)
 
     def placeholder(source):
         # A web address named like a placeholder is one only when several videos share it:
@@ -1327,21 +1356,68 @@ def check_thumbnails(thumbs, probe, icon=""):
         if not is_placeholder_thumb(source, icon):
             return False
         remote = source.lower().startswith(("http://", "https://"))
-        return not remote or source == icon or total == 1 or sources.count(source) > 1
+        return not remote or source == icon or total == 1 or counts[source] > 1
 
-    placeholders = sum(1 for source in sources if placeholder(source))
-    most_common = max(sources.count(source) for source in set(sources))
-    test_index = min(TEST_VIDEO_INDEX, total - 1)
+    placeholder_sources = {source for source in counts if placeholder(source)}
+    placeholders = sum(counts[source] for source in placeholder_sources)
+    summary["placeholders"] = placeholders
+    if placeholders < total:
+        summary["status"] = "present"
+    most_common = max(counts.values())
     if placeholders * 2 > total:
-        return make_check("WARNING", "{} of {} thumbnails are placeholders, e.g. {}".format(
-            placeholders, total, sanitize_text(sources[test_index])[:120]))
+        return dict(summary, check=make_check(
+            "WARNING", "{} of {} thumbnails are missing or placeholders".format(placeholders, total)
+        ))
     if total >= 4 and most_common * 2 > total:
-        return make_check("WARNING", "{} of {} videos share the same image".format(most_common, total))
-    if placeholder(sources[test_index]):
-        return make_check("WARNING", "thumbnail of video #{} is a placeholder".format(test_index + 1))
-    if (probe or {}).get("status") in ("missing", "failed"):
-        return make_check("WARNING", "thumbnail did not load: {}".format((probe or {}).get("error") or "missing"))
-    return make_check("PASS", "{} thumbnails, video #{} loaded".format(total, test_index + 1))
+        return dict(summary, check=make_check(
+            "WARNING", "{} of {} videos share the same image URL".format(most_common, total)
+        ))
+    if not verify:
+        return dict(summary, check=make_check("PASS", "{} thumbnail URLs listed".format(total - placeholders)))
+
+    distinct = {}
+    for source, original in zip(sources, thumbs):
+        if source not in placeholder_sources:
+            distinct.setdefault(source, original)
+    candidates = list(distinct.values())
+    # Spread the first probes across the list before filling in the gaps.
+    span = len(THUMB_SAMPLE_POSITIONS) - 1
+    positions = dict.fromkeys((len(candidates) - 1) * p // span for p in THUMB_SAMPLE_POSITIONS)
+    sample = [candidates[i] for i in positions]
+    deadline = time.monotonic() + THUMB_SAMPLE_BUDGET
+    fingerprints = Counter()
+    first_error = ""
+    for url in sample:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        probe = probe_thumbnail(url, timeout=min(3.0, remaining))
+        summary["attempts"] += 1
+        if probe.get("status") == "loaded":
+            summary["loaded"] += 1
+            if probe.get("fingerprint"):
+                fingerprints[probe["fingerprint"]] += 1
+        else:
+            summary["failed"] += 1
+            first_error = first_error or probe.get("error", "")
+
+    loaded = summary["loaded"]
+    attempts = summary["attempts"]
+    summary["status"] = "loaded" if loaded else "failed"
+    detail = "{}/{} sampled thumbnails loaded; {}/{} placeholders".format(loaded, attempts, placeholders, total)
+    if attempts < len(sample):
+        detail += "; image probe time budget reached ({} of {})".format(attempts, len(sample))
+    repeated = max(fingerprints.values(), default=0)
+    if attempts >= 3 and repeated * 2 > attempts:
+        detail += "; {} of {} sampled thumbnails are identical".format(repeated, attempts)
+        status = "WARNING"
+    elif not loaded or summary["failed"] >= 2 or attempts < min(THUMB_MIN_SAMPLES, len(sample)):
+        status = "WARNING"
+        if first_error:
+            detail += "; " + first_error
+    else:
+        status = "PASS"
+    return dict(summary, check=make_check(status, detail))
 
 
 def search_engine(site):
@@ -1462,12 +1538,13 @@ def run_checklist(site, result, core_result):
     count = (getattr(transport, "thread_stats", None) or transport.stats) if transport else None
     before = count() if count else None
     try:
-        listing = inspect_listing(site, verify_thumbnail=True, deep=True)
+        inst = load_website_instance(site)
+        listing = inspect_listing(site, verify_thumbnail=True, deep=True, icon=getattr(inst, "icon", ""))
     except Exception as exc:
         listing = {"status": "FAILED", "messages": [sanitize_text(exc)], "videos": 0}
     after = count() if count else None
     playback_urls = listing.pop("playback_urls", [])
-    thumbs = listing.pop("video_thumbs", [])
+    listing.pop("video_thumbs", None)
     buttons = listing.pop("buttons", [])
     result["listing"] = listing
 
@@ -1484,14 +1561,14 @@ def run_checklist(site, result, core_result):
         # nothing to repair, the probe's answer stays in the detail.
         checks["reachable"] = make_check("PASS", "module lists videos; the bare probe got: {}".format(checks["reachable"]["detail"]))
     checks["buttons"] = check_buttons(buttons, offered_buttons(site), video_count, site)
-    inst = load_website_instance(site)
-    checks["thumbnails"] = check_thumbnails(thumbs, listing.get("thumbnail"), getattr(inst, "icon", ""))
+    checks["thumbnails"] = (listing.get("thumbnail") or {}).get("check") or make_check("FAILED", "no videos to check")
     if video_count:
         index = min(TEST_VIDEO_INDEX, video_count - 1)
         stream = resolve_and_probe_stream(site, playback_urls[index])
         result["stream_probe"] = stream
         if stream.get("status") == "PASS":
-            checks["playback"] = make_check("PASS", "video #{} resolved and reachable".format(index + 1))
+            via = " via playback proxy" if stream.get("via") == "playback_proxy" else ""
+            checks["playback"] = make_check("PASS", "video #{} resolved and reachable{}".format(index + 1, via))
         else:
             checks["playback"] = make_check(
                 "FAILED", "video #{}: {}".format(index + 1, stream.get("error") or "stream test failed")
@@ -1619,6 +1696,7 @@ def sanitize_text(value):
         lambda match: "https://{}/<redacted>".format(match.group(1).rsplit("@", 1)[-1]),
         text,
     )
+    text = RELATIVE_REQUEST_URL_RE.sub(r"\1/<redacted>", text)
     text = SECRET_RE.sub(lambda match: "{}=<redacted>".format(match.group(1)), text)
     return text[:1000]
 

@@ -27,6 +27,7 @@ class KVSTubeWebsite(BaseWebsite):
     use_playback_proxy = True
     use_urllib_proxy = True
     prefer_default_stream = False
+    verify_player_variants = False
     request_retries = 2
     next_page_full_count = 0
     directory_host_only = False
@@ -386,6 +387,48 @@ class KVSTubeWebsite(BaseWebsite):
             self.logger.warning("%s stream probe failed for %s: %s", self.label or self.name, stream_url, exc)
             return False
 
+    def _player_variant_status(self, url, referer):
+        headers = self._headers(referer, accept="video/*,application/octet-stream")
+        headers["Range"] = "bytes=0-0"
+        try:
+            with self.session.get(url, headers=headers, timeout=(2.0, 2.0), stream=True) as response:
+                if response.headers.get("cf-mitigated", "").lower() == "challenge":
+                    return "blocked"
+                status = response.status_code
+                if status in (401, 403, 429):
+                    return "blocked"
+                if status in (404, 410):
+                    return "missing"
+                if status >= 500:
+                    return "retry"
+                content_type = response.headers.get("Content-Type", "").partition(";")[0].lower().strip()
+                if status in (200, 206) and (
+                    content_type.startswith("video/") or content_type == "application/octet-stream"
+                ):
+                    if next(response.iter_content(chunk_size=1), b""):
+                        return "ready"
+                    return "retry"
+        except requests.exceptions.SSLError:
+            return "unverified"
+        except (requests.exceptions.Timeout, requests.exceptions.ConnectionError):
+            return "retry"
+        except requests.exceptions.RequestException:
+            pass
+        return "unverified"
+
+    def _select_player_variant(self, primary, alternate, referer):
+        status = self._player_variant_status(primary, referer)
+        if status == "blocked":
+            return None
+        if status in ("missing", "retry"):
+            if self._player_variant_status(alternate, referer) == "ready":
+                self.logger.info("%s using another player variant", self.label or self.name)
+                return alternate
+            if status == "missing":
+                return None
+        # A quick probe may time out on a valid but slow origin. Let Kodi try the original.
+        return primary
+
     def _signed_content_url(self, html_content):
         """The video's own signed CDN link from JSON-LD contentUrl, or None.
 
@@ -426,6 +469,20 @@ class KVSTubeWebsite(BaseWebsite):
             order = ["video_url", "video_alt_url", "video_alt_url2", "video_alt_url3", "video_alt_url4", "video_alt_url5", "source", "download", "event_reporting2"]
         else:
             order = ["video_alt_url5", "video_alt_url4", "video_alt_url3", "video_alt_url2", "video_alt_url", "video_url", "source", "download", "event_reporting2"]
+        if self.verify_player_variants:
+            variants = list(dict.fromkeys(urls[key] for key in order if key.startswith("video_") and key in urls))
+            site_host = urllib.parse.urlsplit(self.base_url).hostname
+
+            def from_player(url):
+                parts = urllib.parse.urlsplit(url)
+                return parts.scheme == "https" and parts.hostname == site_host and parts.path.startswith("/get_file/")
+
+            if len(variants) > 1 and from_player(variants[0]):
+                alternates = [url for url in variants[1:] if from_player(url)]
+                if alternates:
+                    default = urls.get("video_url")
+                    alternate = default if default in alternates else alternates[0]
+                    return self._select_player_variant(variants[0], alternate, referer or self.base_url)
         for key in order:
             if key in urls and "get_file/" in urls[key]:
                 return urls[key]
@@ -486,6 +543,20 @@ class KVSTubeWebsite(BaseWebsite):
     def get_playback_startup_index(self, page_url, stream_url, headers):
         return None
 
+    def create_playback_proxy(self, page_url, stream_url, headers):
+        startup_prefix, startup_total_size = self.get_playback_startup_index(page_url, stream_url, headers) or (None, None)
+        return ProxyController(
+            upstream_url=stream_url,
+            upstream_headers=headers,
+            cookies=self.session.cookies.get_dict() if self.session else None,
+            session=self.session,
+            skip_resolve=True,
+            probe_size=True,
+            use_urllib=self.use_urllib_proxy,
+            startup_prefix=startup_prefix,
+            startup_total_size=startup_total_size,
+        )
+
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)
         if not resolved:
@@ -497,19 +568,7 @@ class KVSTubeWebsite(BaseWebsite):
         playback_controller = None
         if self.should_use_playback_proxy(url, play_url):
             try:
-                startup_index = self.get_playback_startup_index(url, play_url, headers)
-                startup_prefix, startup_total_size = startup_index or (None, None)
-                playback_controller = ProxyController(
-                    upstream_url=play_url,
-                    upstream_headers=headers,
-                    cookies=self.session.cookies.get_dict() if self.session else None,
-                    session=self.session,
-                    skip_resolve=True,
-                    probe_size=True,
-                    use_urllib=self.use_urllib_proxy,
-                    startup_prefix=startup_prefix,
-                    startup_total_size=startup_total_size,
-                )
+                playback_controller = self.create_playback_proxy(url, play_url, headers)
                 play_url = playback_controller.start()
                 self.logger.info("%s using in-process Range proxy for playback", self.label or self.name)
             except Exception as exc:

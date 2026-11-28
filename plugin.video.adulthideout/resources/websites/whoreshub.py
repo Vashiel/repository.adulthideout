@@ -21,6 +21,7 @@ class WhoresHub(KVSTubeWebsite):
     category_path_markers = ("/categories/", "/tags/")
     next_page_full_count = 30
     use_playback_proxy = True
+    verify_player_variants = True
 
     def __init__(self, addon_handle, addon=None):
         super().__init__(
