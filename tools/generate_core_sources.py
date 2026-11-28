@@ -45,6 +45,13 @@ PYTHON_ONLY = {
     "pervtube",
     "watchpornx",
     "playvids",
+    # KVAT 2026-11-28: the Core's generic parser finds 0 for "sex"/"hot", the modules find 23-38.
+    "balbums",
+    "erome",
+    "hentai2w",
+    "retropornarchives",
+    "porneec",
+    "ebalka26",     # visitor cookie check (vh_h/vh_e) answered by the module
     # These modules filter their results (blocked terms, ratings, orientation).
     # The Core cannot apply those filters, so they must keep searching in Python.
     "iwara",

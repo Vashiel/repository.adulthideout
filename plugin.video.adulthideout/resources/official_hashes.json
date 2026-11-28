@@ -1,6 +1,6 @@
 {
     "addon_id": "plugin.video.adulthideout",
-    "generated_utc": "2026-11-28T16:01:55Z",
+    "generated_utc": "2026-11-28T16:08:24Z",
     "hash_algorithm": "sha256",
     "hashes": {
         "LICENSE.txt": "fc6e2e8c4b76f7ee65e8f6153e44d8a197ac992767582fd9cd01d393a38298cc",
@@ -9,7 +9,7 @@
         "default.py": "da97332e61420ef0eb43317cc094d36f215075367aaaf4b4ce2d13b7e46543bb",
         "resources/backup_restore.py": "502e0d14c85c1966d458fa31f4acda2c82b499c1a40eb1fed685ab556ae5f5b7",
         "resources/clear_cache.py": "d5e3fa53d14df8144d0e500d12a102da775c46f60fb342e8c63f26e132310443",
-        "resources/core_search_sources.json": "788877b97ad1c3ff5a7e48b4a7f646e17998a87dccd270560ac83d6950cc1997",
+        "resources/core_search_sources.json": "46773aeef7ac5e3090507ba70de5a0cf1b9027c78be018d2a71d5d815444c44e",
         "resources/data/star_index.json.gz": "2a951a7226328206cbf1aa252e8a8189732853e88246c7005ddf9936911e6705",
         "resources/data/star_movies/0.json.gz": "693dde73505f7be563191d447aab3954027191303c83fe652dd8902467f5e4b0",
         "resources/data/star_movies/1.json.gz": "ea1b0896850f7bf55eceb1b490e0545a61d60bd6849e57fafdb9284a7fc4bd5d",
@@ -636,7 +636,7 @@
         "resources/websites/pornbusy.py": "cf8b0d65b0d49783170172a904ae083f415c8c8376f0519fbf4eb408ab76dd26",
         "resources/websites/porndig.py": "a5e87e4526e80ab9cdb8ce14f9d95c50fb5786eb8300ab754ecd4baf26faf653",
         "resources/websites/porndoe.py": "ceb31af2b9f03a3c32b1773d4d2dbd8aea5476af22e21bbea2978d9a374e8b1b",
-        "resources/websites/porneec.py": "18dbf71e7f380a0e0ab33e1caeb938a412fb69d29eee39390bdb85f1fe539d11",
+        "resources/websites/porneec.py": "ae30e48d089602554075d2fa8b54e162f76e1e6338b1d8e6b68ad176666ee162",
         "resources/websites/porner.py": "9219f6e3d899613a6a675c66ee8246d718dbfee50ab10294fef7e880010ed019",
         "resources/websites/pornez.py": "a28bede6a48bfe7a8d6cb7102d46875c7f88d481b8cac796cd3fbcd74a62dda3",
         "resources/websites/pornflip.py": "d6d4b526a318b740421d85266555d1200d9e29a67e608fbb780eedcbb058aa0e",

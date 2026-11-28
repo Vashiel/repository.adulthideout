@@ -111,11 +111,6 @@
 "search_url": "https://en.avjoy.me/search/videos/{}"
 },
 {
-"base_url": "https://findr.to",
-"id": "balbums",
-"search_url": "https://findr.to/search?q={}&view=albums&albumPage=1"
-},
-{
 "base_url": "https://bdsmstreak.com",
 "id": "bdsmstreak",
 "search_url": "https://bdsmstreak.com/search?search={}"
@@ -406,11 +401,6 @@
 "search_url": "https://www.drtuber.com/search/videos/{}"
 },
 {
-"base_url": "https://1ebalka.ru.actor/",
-"id": "ebalka26",
-"search_url": "https://1ebalka.ru.actor/search/{}/"
-},
-{
 "base_url": "https://efukt.com/",
 "id": "efukt",
 "profile": {
@@ -432,11 +422,6 @@
 "base_url": "https://eroasmr.com/",
 "id": "eroasmr",
 "search_url": "https://eroasmr.com/?s={}"
-},
-{
-"base_url": "https://www.erome.com",
-"id": "erome",
-"search_url": "https://www.erome.com/search?q={}"
 },
 {
 "base_url": "https://www.eroprofile.com/",
@@ -754,11 +739,6 @@
 "base_url": "https://heavyfetish.com/",
 "id": "heavyfetish",
 "search_url": "https://heavyfetish.com/search/{}/"
-},
-{
-"base_url": "https://hentai2w.com/",
-"id": "hentai2w",
-"search_url": "https://hentai2w.com/search/{}/"
 },
 {
 "base_url": "https://www.hentaicity.com/",
@@ -1432,11 +1412,6 @@
 "search_url": "https://porndoe.com/search?q={}"
 },
 {
-"base_url": "https://porneec.com/",
-"id": "porneec",
-"search_url": "https://porneec.com/?s={}"
-},
-{
 "base_url": "https://porner.tv",
 "id": "porner",
 "search_url": "https://porner.tv/search?q={}"
@@ -1764,11 +1739,6 @@
 "item": "<li[^>]+data-video-id=\"\\d+\"[^>]*>.*?</li>"
 },
 "search_url": "https://www.redtube.com/?search={}"
-},
-{
-"base_url": "https://retropornarchives.com/",
-"id": "retropornarchives",
-"search_url": "https://retropornarchives.com/?s={}"
 },
 {
 "base_url": "https://retroporngallery.com/",

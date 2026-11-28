@@ -1346,7 +1346,15 @@ def search_engine(site):
     return _SEARCH_ENGINES.get(site, "python")
 
 
-CORE_SEARCH_QUERIES = ("sex", "hot")
+# Russian sites only match Cyrillic words; "секс" is tried last, only when the English words found nothing.
+CORE_SEARCH_QUERIES = ("sex", "hot", "секс")
+
+# Searches the site itself blocks; checked 2026-11-28. The warning stays, with the reason.
+KNOWN_SEARCH_ISSUES = {
+    "pervclips": "the site's search page sits behind a Cloudflare challenge",
+    "porndoe": "the site's search page sits behind a Cloudflare challenge",
+    "cumlouder": "the site's search form sits behind a Cloudflare challenge; only tag words (anal, blowjob ...) find videos",
+}
 
 
 def check_core_search(site, engine):
@@ -1376,6 +1384,8 @@ def check_core_search(site, engine):
             return make_check("PASS", "{}: {} results for '{}', {} with thumbnail".format(
                 engine, len(found), query, with_thumb))
         reason = (data.get("failed_reasons") or {}).get(site) or reason
+    if site in KNOWN_SEARCH_ISSUES:
+        reason = "external: " + KNOWN_SEARCH_ISSUES[site]
     return make_check("WARNING", "{}: no results for {}{}".format(
         engine, " / ".join("'{}'".format(q) for q in CORE_SEARCH_QUERIES),
         "; {}".format(sanitize_text(reason)) if reason else " (profile outdated?)"))

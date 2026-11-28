@@ -34,7 +34,9 @@ class Porneec(KVSTubeWebsite):
         videos, seen = [], set()
         for block in re.findall(r'<article\b[^>]*class=["\'][^"\']*thumb-block[^"\']*["\'][^>]*>([\s\S]*?)</article>', content or "", re.I):
             link = re.search(r'<a\b[^>]*href=["\'](https?://porneec\.com/[^"\']+)["\'][^>]*title=["\']([^"\']+)', block, re.I)
-            image = re.search(r'<img\b[^>]*(?:data-src|data-original)=["\']([^"\']+)', block, re.I)
+            # Lazy-loaded pages use data-src; some responses (no LiteSpeed lazy load) carry a plain src.
+            image = (re.search(r'<img\b[^>]*(?:data-src|data-original)=["\']([^"\']+)', block, re.I)
+                     or re.search(r'<img\b[^>]*\ssrc=["\'](https?://[^"\']+)', block, re.I))
             if not link or not image or link.group(1) in seen:
                 continue
             seen.add(link.group(1))
