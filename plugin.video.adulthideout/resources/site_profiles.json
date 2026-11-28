@@ -859,11 +859,6 @@
    }
   }
  },
- "pornone": {
-  "profile": {
-   "item": "href=\"(?P<url>[^\"]+)\"[^>]*class=\"[^\"]*videocard[^\"]*\"[^>]*>.*?data-src=\"(?P<thumb>[^\"]+)\".*?class=\"videotitle[^\"]*\"[^>]*>(?P<title>[^<]+)"
-  }
- },
  "pornwhite": {
   "profile": {
    "item": "<div class=\"thumb\"[^>]*>(.*?)</div>\\s*</div>",

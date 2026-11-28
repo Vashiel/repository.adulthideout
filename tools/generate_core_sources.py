@@ -95,7 +95,6 @@ PYTHON_ONLY = {
     "pornobae",
     "pornoente",
     "pornohirsch",
-    "pornone",
     "premiumporn",
     "pussyspace",
     "redtube",

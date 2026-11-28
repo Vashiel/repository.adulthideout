@@ -129,7 +129,6 @@
     <setting id="pornmedium_sort_by" type="enum" label="30004" values="Latest|Best Rated|Most Viewed" default="0" visible="false" />
     <setting id="pornmedium_sort_migrated_1012" type="bool" default="false" visible="false" />
     <setting id="pervertium_sort_by" type="enum" label="30004" values="Latest Updates|Most Popular|Top Rated" default="0" visible="false" />
-    <setting id="pornone_sort_by" type="enum" label="30004" values="New|Hot|Most Viewed|Top Rated|Longest" default="0" visible="false" />
     <setting id="tube8_sort_by" type="enum" label="30004" values="Newest|Most Viewed|Top Rated|Longest" default="0" visible="false" />
     <setting id="letmejerk_sort_by" type="enum" label="30004" values="Popular|Latest|Top Rated" default="0" visible="false" />
     <setting id="mylust_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated|Best" default="0" visible="false" />
@@ -246,7 +245,6 @@
     <setting id="xnxx_sort_order" type="enum" label="   Sort by" values="Relevance|Best / Hits|Newest (Date)|This Month|This Year|Random" default="0" visible="false" />
     <setting id="xtapes_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated" default="0" visible="false" />
     <setting id="xozilla_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated|Longest" default="0" visible="false" />
-    <setting id="xxthots_sort_by" type="enum" label="30004" values="Latest|Top Rated|Most Viewed" default="0" visible="false" />
     <setting id="xxxtube_sort_by" type="enum" label="30004" values="Latest|Top Rated" default="0" visible="false" />
     <setting id="amateur8_sort_by" type="enum" label="30004" values="Latest|Most Popular|Top Rated|Longest" default="0" visible="false" />
     <setting id="analegg_sort_by" type="enum" label="30004" values="Latest|Most Popular|Top Rated|Longest" default="0" visible="false" />

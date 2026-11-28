@@ -131,7 +131,7 @@ BROAD_RELIABLE_SOURCES = [
     "pervclips", "pervertium", "pimpbunny", "porcore", "porn7",
     "porndig", "porndoe", "pornflip", "pornhat", "pornhd3x",
     "pornheed", "pornhoarder", "pornhub", "pornmedium", "pornobae",
-    "pornone", "pornslash", "porntrex", "pornwhite", "pornzog",
+    "pornslash", "porntrex", "pornwhite", "pornzog",
     "premiumporn", "punishbang", "punishworld", "pussyspace",
     "rapelust", "redtube", "rule34video", "sextb", "shameless",
     "shemalez", "shesfreaky", "shooshtime", "spankbang", "speedporn",
@@ -142,7 +142,7 @@ BROAD_RELIABLE_SOURCES = [
     "retroporngallery", "vintagehunterporn", "vintageworldp", "vjav", "voyeurhit", "watchporn",
     "whereismyporn", "wowxxx", "xbabe", "xcafe", "xhamster",
     "xmoviesforyou", "xnxx", "xopenload", "xtapes", "xvideos",
-    "xxthots", "xxxfiles", "xxxtube", "yespornvip", "youjizz",
+    "xxxfiles", "xxxtube", "yespornvip", "youjizz",
     "youporn", "yourlesbians", "zbporn",
 ]
 

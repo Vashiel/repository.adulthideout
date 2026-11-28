@@ -1615,14 +1615,6 @@
 "search_url": "https://www.pornohirsch.net/suche/?k={}"
 },
 {
-"base_url": "https://pornone.com",
-"id": "pornone",
-"profile": {
-"item": "href=\"(?P<url>[^\"]+)\"[^>]*class=\"[^\"]*videocard[^\"]*\"[^>]*>.*?data-src=\"(?P<thumb>[^\"]+)\".*?class=\"videotitle[^\"]*\"[^>]*>(?P<title>[^<]+)"
-},
-"search_url": "https://pornone.com/search/{}/"
-},
-{
 "base_url": "https://www.pornslash.com",
 "id": "pornslash",
 "search_url": "https://www.pornslash.com/search/{}"
@@ -2305,11 +2297,6 @@
 "base_url": "https://www.xxbrits.com/",
 "id": "xxbrits",
 "search_url": "https://www.xxbrits.com/search/{}/"
-},
-{
-"base_url": "https://xxthots.com/",
-"id": "xxthots",
-"search_url": "https://xxthots.com/search/{}/"
 },
 {
 "base_url": "https://xxvideoss.org",
