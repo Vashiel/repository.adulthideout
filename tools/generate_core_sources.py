@@ -39,6 +39,7 @@ PYTHON_ONLY = {
     "erogarga",
     "taboojizz",
     "fulltaboo",
+    "freeonestube",  # Typesense POST query; HTML has no video cards.
     "javpog",       # base64 iframe cards and OLID-encoded search links
     "terebon",      # the module romanizes Cyrillic titles; the Core would return them raw
     "pervtube",

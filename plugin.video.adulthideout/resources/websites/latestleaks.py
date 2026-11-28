@@ -27,6 +27,9 @@ class LatestLeaks(BaseWebsite):
     def _get(self, url, referer=None):
         try:
             response = self.session.get(url, headers=self._headers(referer), timeout=20)
+            if response.headers.get("cf-mitigated", "").lower() == "challenge":
+                self.logger.warning("LatestLeaks returned a Cloudflare challenge (HTTP %s)", response.status_code)
+                return ""
             if response.status_code == 200:
                 return response.text
         except Exception:

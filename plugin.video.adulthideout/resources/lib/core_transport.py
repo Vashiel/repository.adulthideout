@@ -223,6 +223,8 @@ def _urllib_response(request, solution):
         headers["Set-Cookie"] = line
     response = urllib.response.addinfourl(io.BytesIO(content), headers, solution.get("url") or request.full_url,
                                           int(solution.get("status") or 0))
+    if not hasattr(response, "status"):
+        response.status = response.code  # Kodi still ships Python 3.8 on some platforms.
     response.msg = "OK"
     return response
 

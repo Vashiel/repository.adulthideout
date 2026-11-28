@@ -66,7 +66,13 @@ class HDPorn92(WordPressApiTube):
         if not match:
             return None
         embed_url = html.unescape(match.group(1)).strip()
-        stream_url, headers = resolver.resolve(embed_url, referer=url, headers={"User-Agent": self.ua})
-        if not stream_url:
-            return None
-        return {"url": stream_url, "headers": headers or {}, "extension": "m3u8"}
+        preflight = resolver.resolver_preflight_enabled(self.addon)
+        for attempt in range(2):
+            stream_url, headers = resolver.resolve(embed_url, referer=url, headers={"User-Agent": self.ua})
+            if not stream_url:
+                return None
+            if not preflight or resolver.probe_resolved_stream(stream_url, headers):
+                return {"url": stream_url, "headers": headers or {}, "extension": "m3u8"}
+            if attempt == 0:
+                self.logger.debug("HDPorn92 stream preflight failed. Requesting a fresh VidHide URL.")
+        return None
