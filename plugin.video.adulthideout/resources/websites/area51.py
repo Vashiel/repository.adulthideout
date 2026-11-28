@@ -257,13 +257,10 @@ class Area51(BaseWebsite):
         has_more = re.search(r'data-parameters="[^"]*from:(\d+)"', html)
         
         page_match = re.search(r'/videos/(\d+)/', url)
-        if page_match:
-            current_page = int(page_match.group(1))
-            if len(videos) >= 20 and has_more:
-                self.next_page = f"https://area51.porn/videos/{current_page + 1}/"
-        else:
-            if len(videos) >= 20 and has_more:
-                self.next_page = "https://area51.porn/videos/2/"
+        current_page = int(page_match.group(1)) if page_match else 1
+        # The pager decides, not the count: the start page lists 17 videos and still has page 2.
+        if videos and (has_more or "/videos/{}/".format(current_page + 1) in html):
+            self.next_page = f"https://area51.porn/videos/{current_page + 1}/"
 
         return videos
 

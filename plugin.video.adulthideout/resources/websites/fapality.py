@@ -127,8 +127,9 @@ class Fapality(BaseWebsite):
             self._add_video_block(title, url, thumb)
 
     def process_content(self, url, page=1):
-        if not url or url == "BOOTSTRAP":
-            url = self.BASE_URL
+        if not url or url == "BOOTSTRAP" or url == self.BASE_URL:
+            # The home page is a hand-picked selection without paging; /newest/ is the pageable list.
+            url = self.BASE_URL + "newest/"
 
         parsed = urllib.parse.urlparse(url)
         directory_path = parsed.path.rstrip("/")
@@ -152,6 +153,11 @@ class Fapality(BaseWebsite):
         self._parse_list(html)
 
         next_match = self.RE_NEXT.search(html)
+        if not next_match:
+            # Numbered pager: <a href="/newest/2/" title="Page 02">02
+            page_match = re.search(r"/(\d+)/?$", urllib.parse.urlparse(url).path)
+            next_page = int(page_match.group(1)) + 1 if page_match else 2
+            next_match = re.search(r'<a\b[^>]*href="([^"]+)"[^>]*title="Page 0*{}"'.format(next_page), html)
         if next_match:
             next_url = urllib.parse.urljoin(self.BASE_URL, next_match.group(1))
             self.add_dir("[COLOR green]Next Page >>[/COLOR]", next_url, 2, self.icons["default"], fanart=self.fanart)

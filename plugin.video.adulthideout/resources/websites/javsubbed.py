@@ -80,7 +80,8 @@ class Javsubbed(BaseWebsite):
 
     def process_content(self, url, page=1):
         # Bootstrap handling
-        if url == "BOOTSTRAP" or url == self.base_url or url == f"{self.base_url}/":
+        # The sort start pages (/?filter=latest ...) are the home page too and need the menu.
+        if url == "BOOTSTRAP" or url == self.base_url or url == f"{self.base_url}/" or (page == 1 and url.startswith(f"{self.base_url}/?filter=")):
             self.add_dir("Search", "", 5, self.icons['search'], name_param=self.name)
             self.add_dir("English Subbed", "https://javsubbed.net/category/english-subbed/", 2, self.icons['categories'])
             self.add_dir("Censored", "https://javsubbed.net/category/censored/", 2, self.icons['categories'])
@@ -90,7 +91,7 @@ class Javsubbed(BaseWebsite):
             self.add_dir("Tags", "https://javsubbed.net/tags/", 11, self.icons['categories'])
             
             # Show homepage updates
-            start_url, _ = self.get_start_url_and_label()
+            start_url = url if "?filter=" in url else self.get_start_url_and_label()[0]
             self.get_listing(start_url, page)
             return
 

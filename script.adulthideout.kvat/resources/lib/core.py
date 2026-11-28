@@ -1258,18 +1258,27 @@ def offered_buttons(site):
     return {name for name, rule in _BUTTON_RULES if any(rule(label, "") for label in labels)}
 
 
-def check_buttons(buttons, offered, video_count):
+# Start pages without a second page by the site's own design (checked in a browser 2026-11-28).
+SINGLE_PAGE_START = {
+    "goperv": "pay site, visitors only get one page of trailers",
+    "pornzog": "the Popular front page has no paging (the sorted lists do)",
+}
+
+
+def check_buttons(buttons, offered, video_count, site=None):
     present = {
         name for name, rule in _BUTTON_RULES
         if any(rule(str(label).lower(), mode) for label, mode, _ in buttons)
     }
     expected = set(offered) | {"Search"}
-    if video_count:
+    if video_count and site not in SINGLE_PAGE_START:
         expected.add("Next")
     missing = [name for name, _ in _BUTTON_RULES if name in expected and name not in present]
     shown = ", ".join(name for name, _ in _BUTTON_RULES if name in present) or "none"
     if missing:
         return make_check("WARNING", "missing: {} (shown: {})".format(", ".join(missing), shown))
+    if site in SINGLE_PAGE_START and "Next" not in present:
+        shown += "; no Next: " + SINGLE_PAGE_START[site]
     return make_check("PASS", shown)
 
 
@@ -1447,7 +1456,7 @@ def run_checklist(site, result, core_result):
     if video_count and checks["reachable"]["status"] == "FAILED":
         # The Core's bare probe was turned away, but the module got through with its own headers.
         checks["reachable"] = make_check("WARNING", "probe: {}; module lists videos".format(checks["reachable"]["detail"]))
-    checks["buttons"] = check_buttons(buttons, offered_buttons(site), video_count)
+    checks["buttons"] = check_buttons(buttons, offered_buttons(site), video_count, site)
     inst = load_website_instance(site)
     checks["thumbnails"] = check_thumbnails(thumbs, listing.get("thumbnail"), getattr(inst, "icon", ""))
     if video_count:

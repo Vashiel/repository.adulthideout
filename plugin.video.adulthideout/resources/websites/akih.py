@@ -18,7 +18,7 @@ from resources.lib.thumb_proxy import build_thumb_url
 class AkiH(KVSTubeWebsite):
     label = "Aki-H"
     sort_options = ["Latest", "Popular"]
-    sort_paths = {"Latest": "/", "Popular": "/popular/"}
+    sort_paths = {"Latest": "/latest/", "Popular": "/popular/"}  # "/" is a front page without paging
     categories_path = "/genre/"
     models_path = None
     video_path_markers = ("/videos/",)
@@ -49,7 +49,7 @@ class AkiH(KVSTubeWebsite):
         )
 
     def _is_top_listing(self, url):
-        return urllib.parse.urlparse(url or self.base_url).path.rstrip("/") in ("", "/popular")
+        return urllib.parse.urlparse(url or self.base_url).path.rstrip("/") in ("", "/latest", "/popular")
 
     def _episode_urls(self, content):
         output = []

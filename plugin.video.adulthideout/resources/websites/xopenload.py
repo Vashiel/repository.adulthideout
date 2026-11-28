@@ -187,6 +187,11 @@ class XopenloadWebsite(BaseWebsite):
         )
         if m:
             return html.unescape(m.group(1))
+        # Current themes (xopenload, pandamovies 2026-11): <link rel="next"> / <a class="next page-numbers">.
+        m = (re.search(r"""<link\b[^>]+rel=['"]next['"][^>]+href=['"]([^'"]+)['"]""", page_html, re.IGNORECASE)
+             or re.search(r"""<a\b[^>]+class=['"][^'"]*\bnext page-numbers\b[^'"]*['"][^>]+href=['"]([^'"]+)['"]""", page_html, re.IGNORECASE))
+        if m:
+            return urllib.parse.urljoin(current_url, html.unescape(m.group(1)))
         return None
 
     # ------------------------------------------------------------------

@@ -564,7 +564,8 @@ class AllPornStream(BaseWebsite):
             )
 
         next_url = self._extract_next_page(page_html, url)
-        if not next_url and videos and len(videos) >= 50 and not self._is_directory_overview_url(url):
+        # Page 1 lists about 42 videos (later pages 57); a short page means the end.
+        if not next_url and videos and len(videos) >= 30 and not self._is_directory_overview_url(url):
             next_url = self._manual_next_page_url(url)
         if next_url:
             self.add_dir("[COLOR blue]Next Page >>>[/COLOR]", next_url, 2, self.icons.get("default", self.icon), context_menu=context_menu)

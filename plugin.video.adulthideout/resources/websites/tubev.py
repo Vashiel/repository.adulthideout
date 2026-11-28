@@ -186,6 +186,14 @@ class Tubev(BaseWebsite):
             if pager_match:
                 next_url = urllib.parse.urljoin(self.base_url, html.unescape(pager_match.group(1)))
 
+        if not next_url and seen:
+            # The pager is JavaScript (data-p); the server itself pages with ?p=N.
+            parts = urllib.parse.urlsplit(url)
+            query = dict(urllib.parse.parse_qsl(parts.query))
+            page = int(query["p"]) if query.get("p", "").isdigit() else 1
+            query["p"] = str(page + 1)
+            next_url = urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
+
         if next_url:
             self.add_dir(
                 "Next Page",

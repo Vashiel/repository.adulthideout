@@ -253,6 +253,8 @@ class WatchPorn(BaseWebsite):
 
         next_url = None
         next_matches = re.findall(r'<a[^>]+href="([^"]+)"[^>]*>\s*Next\s*</a>', html_content, re.IGNORECASE)
+        # The pager arrow now carries the word only as aria-label="Next" (icon link).
+        next_matches += re.findall(r'<a[^>]+href="([^"]+)"[^>]*\baria-label="Next"', html_content, re.IGNORECASE)
         for candidate in next_matches:
             if "/latest-updates/" in candidate or "/search/" in candidate or "/categories/" in url or "/models/" in url:
                 next_url = urllib.parse.urljoin(self.base_url, html.unescape(candidate.strip()))

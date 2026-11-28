@@ -39,7 +39,8 @@ class CrazyshitWebsite(BaseWebsite):
                 return
             self.addon.setSetting('crazyshit_disclaimer_accepted', 'true')
 
-        url = f'{self.base_url}/videos/' if not url or url == "BOOTSTRAP" else url
+        # The home page is a mix without paging; /videos/ is the pageable list.
+        url = f'{self.base_url}/videos/' if not url or url in ("BOOTSTRAP", self.base_url, self.base_url + '/') else url
         content = self.make_request(url)
         self.add_dir('[COLOR blue]Search[/COLOR]', '', 5, self.icons['search'])
         self.add_dir('Categories', f'{self.base_url}/categories/', 8, self.icons['categories'])
@@ -51,6 +52,12 @@ class CrazyshitWebsite(BaseWebsite):
             next_p = re.search(r'<a href="([^"]+)" class="plugurl" title="next page">next</a>', content) or re.search(r'<div class="prevnext">.*?<a href="([^"]+)"[^>]*>next</a>', content)
             if next_p:
                 self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', urllib.parse.urljoin(self.base_url, html.unescape(next_p.group(1))), 2, self.icons['default'], self.fanart)
+            else:
+                # /videos/ has no pager links any more; the server still serves /videos/2/, /videos/3/ ...
+                page = re.match(r'^%s/videos/(?:(\d+)/)?$' % re.escape(self.base_url), url)
+                if page and '/cnt/medias/' in content:
+                    next_url = '%s/videos/%d/' % (self.base_url, int(page.group(1) or 1) + 1)
+                    self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', next_url, 2, self.icons['default'], self.fanart)
         self.end_directory()
 
     def process_categories(self, url):

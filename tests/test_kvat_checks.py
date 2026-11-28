@@ -31,6 +31,10 @@ shown = [("Search", "5", ""), ("Next Page >>>>", "2", "u")]
 check = core.check_buttons(shown, offered, video_count=30)
 assert check["status"] == "WARNING" and "Categories" in check["detail"], check
 assert core.check_buttons(shown + [("Categories", "8", "c")], {"Categories"}, 30)["status"] == "PASS"
+search_only = [("Search", "5", "")]
+assert core.check_buttons(search_only, set(), 30)["status"] == "WARNING"
+single = core.check_buttons(search_only, set(), 30, "goperv")
+assert single["status"] == "PASS" and "no Next" in single["detail"], single
 print("buttons ok")
 
 # Thumbnails: placeholders, one image for all, and the 5th video's image.

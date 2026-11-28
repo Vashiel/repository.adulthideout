@@ -129,6 +129,9 @@ class CumLouder(BaseWebsite):
             self.end_directory()
             return
 
+        if urllib.parse.urlparse(url).path in self.sort_paths.values():
+            self.add_dir("Search", "", 5, self.icons['search'])
+
         videos = self.get_listing(url, html_content=html_content)
         for v in videos:
             self.add_link(v['label'], v['url'], 4, v['thumb'], self.fanart, info_labels=v['info'])

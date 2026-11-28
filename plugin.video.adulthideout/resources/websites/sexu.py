@@ -125,7 +125,9 @@ class Sexu(BaseWebsite):
             self.add_link(label, video_url, 4, thumb_url, self.fanart, info_labels=info)
 
     def _add_next_button(self, content, current_url=None):
-        match = re.search(r'href="(/[a-z-]+/(\d+)/)"[^>]*class="pagination__arrow pagination__arrow--next"', content)
+        # The arrow is <a class="pagination__arrow pagination__arrow--next" href="/trending?page=2"> (2026-11); older pages put href first.
+        tag = re.search(r'<a\b[^>]*\bpagination__arrow--next\b[^>]*>', content)
+        match = re.search(r'href="([^"]+)"', tag.group(0)) if tag else None
         if not match and current_url:
             page_match = re.search(r'/([a-z-]+)/(\d+)/?$', current_url)
             if page_match:
@@ -134,7 +136,7 @@ class Sexu(BaseWebsite):
                 self.add_dir('[COLOR blue]Next Page >>[/COLOR]', next_url, 2, self.icons['default'])
                 return
         if match:
-            next_url = urllib.parse.urljoin(self.base_url, match.group(1))
+            next_url = urllib.parse.urljoin(self.base_url, html.unescape(match.group(1)))
             self.add_dir('[COLOR blue]Next Page >>[/COLOR]', next_url, 2, self.icons['default'])
 
     def play_video(self, url):

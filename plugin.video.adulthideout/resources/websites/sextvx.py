@@ -154,8 +154,10 @@ class SexTVx(BaseWebsite):
         videos = self._extract_videos(content)
         for label, video_url, thumb, info in videos:
             self.add_link(label, video_url, 4, thumb, self.fanart, info_labels=info)
+        # The pager links "/recent/2" (relative, no trailing slash); _page_url builds ".../recent/2/".
+        next_path = urllib.parse.urlparse(self._page_url(url, page + 1)).path.rstrip("/")
         if videos and re.search(
-            r'href=["\']{}["\']'.format(re.escape(self._page_url(url, page + 1))),
+            r'href=["\'](?:https?://[^/"\']+)?{}/?["\']'.format(re.escape(next_path)),
             content,
             re.IGNORECASE,
         ):

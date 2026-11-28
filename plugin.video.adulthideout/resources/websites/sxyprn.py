@@ -22,7 +22,7 @@ class SxyPrnWebsite(BaseWebsite):
         self.content_types = ["All"]  # SxyPrn doesn't have separate content sections
         
         self.sort_paths = {
-            0: "/",                     # Newest (default)
+            0: "/blog/all/0",           # Newest (default); "/" is the unpaged "Hot 24" wall
             1: "/popular/top-pop.html",  # Top Rated
             2: "/popular/top-viewed.html",  # Most Viewed
             3: "/orgasm"                 # Orgasmic
@@ -89,7 +89,7 @@ class SxyPrnWebsite(BaseWebsite):
         
         items_added = 0
         for block in blocks:
-            link_match = re.search(r"<a class='tdn post_time' href='(/post/[^']+)'[^>]*title='([^']+)'", block)
+            link_match = re.search(r"<a class='(?:tdn )?post_time' href='(/post/[^']+)'[^>]*title='([^']+)'", block)
             if not link_match:
                 continue
                 
@@ -123,14 +123,18 @@ class SxyPrnWebsite(BaseWebsite):
         self.end_directory()
 
     def _extract_first_post_url(self, content):
-        match = re.search(r"<a class='tdn post_time' href='(/post/[^']+)'", content)
+        match = re.search(r"<a class='(?:tdn )?post_time' href='(/post/[^']+)'", content)
         if not match:
             return None
         return urllib.parse.urljoin(self.base_url, match.group(1))
 
     def add_next_page(self, url, page):
         next_page = page + 1
-        if url == self.base_url or url == self.base_url + '/':
+        offset = re.search(r'^(.*/blog/[^/?]+/)(\d+)(\?.*)?$', url)
+        if offset:
+            # Blog lists page by post offset: /blog/all/0, /blog/all/20, ...
+            next_url = "{}{}{}".format(offset.group(1), int(offset.group(2)) + 20, offset.group(3) or "")
+        elif url == self.base_url or url == self.base_url + '/':
              next_url = f"{self.base_url}/{next_page}.html"
         elif re.search(r'\d+\.html$', url):
              next_url = re.sub(r'(\d+)\.html$', f'{next_page}.html', url)

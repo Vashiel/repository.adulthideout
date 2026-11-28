@@ -349,6 +349,13 @@ class Pornzog(BaseWebsite):
             if next_rel and next_rel != '#':
                  next_abs = urllib.parse.urljoin(url, next_rel)
                  self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', next_abs, 2, self.icons['default'])
+        elif videos_added and urllib.parse.urlsplit(url).path.startswith('/search/'):
+            # Search and sorted lists have no pager markup any more; the server still pages with &page=N.
+            parts = urllib.parse.urlsplit(url)
+            query = dict(urllib.parse.parse_qsl(parts.query, keep_blank_values=True))
+            page = int(query['page']) if query.get('page', '').isdigit() else 1
+            query['page'] = str(page + 1)
+            self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query))), 2, self.icons['default'])
         
         self.end_directory()
 

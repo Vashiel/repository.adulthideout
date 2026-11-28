@@ -1,3 +1,4 @@
+import html
 import re
 import os
 import urllib.parse
@@ -210,13 +211,13 @@ class XcafeWebsite(BaseWebsite):
                 count += 1
 
         if count > 0:
-            self._add_next_page(url, count)
+            self._add_next_page(url, count, content)
 
         self.end_directory()
 
     # ─── PAGINATION ──────────────────────────────────────────────────────────
 
-    def _add_next_page(self, url, count):
+    def _add_next_page(self, url, count, content=""):
         """
         Build the next-page URL.
 
@@ -246,9 +247,13 @@ class XcafeWebsite(BaseWebsite):
             self.add_dir('[COLOR blue]Next Page (2) >>[/COLOR]', next_url, 2, self.icons.get('default'))
             return
 
-        # Case 3: /videos/ base (Recommended sort, first page)
-        # xCafe does not expose a reliable next-page link for this view.
-        if url.rstrip('/') == f"{self.BASE_URL}/videos":
+        # Case 3: /videos/ base (Recommended). ?page=N returns page 1 again; the list pages through its
+        # "load more" block (?mode=async&function=get_block&...&from=N), and each block names the next one.
+        if url.split('?')[0].rstrip('/') == f"{self.BASE_URL}/videos":
+            more = re.search(r'data-load-more="([^"]*block_id=list_videos_recommended_videos[^"]*&from=\d+[^"]*)"', content or "")
+            if more:
+                next_url = f"{self.BASE_URL}/videos/" + html.unescape(more.group(1))
+                self.add_dir('[COLOR blue]Next Page >>[/COLOR]', next_url, 2, self.icons.get('default'))
             return
 
         # Case 4: path-based pagination — URL already ends with /N/

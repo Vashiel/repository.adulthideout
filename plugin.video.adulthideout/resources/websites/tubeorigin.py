@@ -106,6 +106,12 @@ class TubeOrigin(BaseWebsite):
                 urllib.parse.urlencode(query, doseq=True), parsed.fragment,
             ))
             self.add_dir("Next Page", next_url, 2, self.icons.get("default", self.icon))
+        else:
+            # Listings now page with a plain "Show more" link: <a href="/?page=2&amp;hl=en"><span>Show more</span>.
+            more = re.search(r'<a\b[^>]*\bhref=["\']([^"\']*[?&](?:amp;)?page=\d+[^"\']*)["\'][^>]*>\s*<span>\s*Show more', content or "", re.I)
+            if items and more:
+                next_url = urllib.parse.urljoin(self.base_url, html.unescape(more.group(1)))
+                self.add_dir("Next Page", next_url, 2, self.icons.get("default", self.icon))
         if not items:
             self.notify_error("No TubeOrigin videos found")
         self.end_directory("videos")

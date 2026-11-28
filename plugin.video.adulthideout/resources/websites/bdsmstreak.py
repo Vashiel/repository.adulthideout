@@ -27,7 +27,8 @@ class BdsmstreakWebsite(BaseWebsite):
         
         if sort_index == 1:
             return f"{self.base_url}/most", "BDSMstreak - Popular"
-        return self.base_url, "BDSMstreak - Newest"
+        # The home page is one fixed selection; /newest pages with ?page=N.
+        return f"{self.base_url}/newest", "BDSMstreak - Newest"
 
     def make_request(self, url):
         try:
@@ -90,6 +91,14 @@ class BdsmstreakWebsite(BaseWebsite):
         if match:
             next_url = match.group(1)
             full_next_url = urllib.parse.urljoin(self.base_url, next_url)
+            self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', full_next_url, 2, self.icons['default'], self.fanart)
+        elif 'href="/video/' in content:
+            # Lists load more by infinite scroll; the server pages with ?page=N.
+            parts = urllib.parse.urlsplit(current_url)
+            query = dict(urllib.parse.parse_qsl(parts.query))
+            page = int(query["page"]) if query.get("page", "").isdigit() else 1
+            query["page"] = str(page + 1)
+            full_next_url = urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
             self.add_dir('[COLOR blue]Next Page >>>>[/COLOR]', full_next_url, 2, self.icons['default'], self.fanart)
 
     def play_video(self, url):

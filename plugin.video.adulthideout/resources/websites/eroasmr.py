@@ -62,7 +62,8 @@ class EroASMR(BaseWebsite):
         
         if sort_index == 1:
             return "https://eroasmr.com/top-100-porn-asmr-videos-of-all-time/", "EroASMR - Top 100"
-        return self.base_url, "EroASMR - Newest"
+        # The home page is a set of random category carousels without a pager; this is the dated list.
+        return self.base_url + "?post_type=viem_video", "EroASMR - Newest"
 
     def make_request(self, url):
         try:
@@ -77,7 +78,7 @@ class EroASMR(BaseWebsite):
 
     def process_content(self, url):
         if url == "BOOTSTRAP":
-            url = self.base_url
+            url, _ = self.get_start_url_and_label()
 
         html_content = self.make_request(url)
         if not html_content:
