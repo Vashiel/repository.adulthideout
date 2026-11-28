@@ -50,6 +50,11 @@ class AnaldinWebsite(BaseWebsite):
         self.icon = os.path.join(self.addon.getAddonInfo('path'), 'resources', 'logos', 'analdin.png')
         self.user_agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36"
         self.session = self._build_session()
+        try:
+            # Without kt_lang the site picks German (/de/) for German visitors by IP.
+            self.session.cookies.set("kt_lang", "en")
+        except Exception:
+            pass
 
     def _build_session(self):
         if _HAS_CURL:
@@ -111,7 +116,7 @@ class AnaldinWebsite(BaseWebsite):
 
     def add_basic_dirs(self, current_url):
         self.add_dir('[COLOR blue]Search[/COLOR]', '', 5, self.icons.get('search'))
-        self.add_dir('Categories', f'{self.base_url}/de/kategorien/', 8, self.icons.get('categories'))
+        self.add_dir('Categories', f'{self.base_url}/categories/', 8, self.icons.get('categories'))
 
     def process_video_list(self, url):
         content = self.make_request(url)
@@ -156,7 +161,7 @@ class AnaldinWebsite(BaseWebsite):
         self.end_directory()
 
     def process_categories(self, url):
-        cat_url = "https://www.analdin.com/de/kategorien/"
+        cat_url = "https://www.analdin.com/categories/"
         content = self.make_request(cat_url)
         
         if not content:
@@ -164,11 +169,11 @@ class AnaldinWebsite(BaseWebsite):
             self.end_directory()
             return
         
-        cat_pattern = r'<a class="item" href="(https://www\.analdin\.com/de/kategorien/[^"]+/)" title="([^"]+)"[\s\S]*?<img class="thumb" src="([^"]+)"'
+        cat_pattern = r'<a class="item" href="(https://www\.analdin\.com/categories/[^"]+/)" title="([^"]+)"[\s\S]*?<img class="thumb" src="([^"]+)"'
         categories = re.findall(cat_pattern, content)
         
         if not categories:
-            cat_pattern2 = r'href="(https://www\.analdin\.com/de/kategorien/([^"]+)/)"[^>]*title="([^"]+)"'
+            cat_pattern2 = r'href="(https://www\.analdin\.com/categories/([^"]+)/)"[^>]*title="([^"]+)"'
             matches = re.findall(cat_pattern2, content)
             for url_full, slug, title in matches:
                 thumb = f"https://i.analdin.com/contents/categories/{slug}.jpg"

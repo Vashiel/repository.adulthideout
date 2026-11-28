@@ -27,6 +27,8 @@ class IkisodaWebsite(BaseWebsite):
             "Chrome/123.0.0.0 Safari/537.36"
         )
         self.session = requests.Session()
+        # Without kt_lang the site redirects German visitors to /de/ by IP.
+        self.session.cookies.set("kt_lang", "en")
         self.session.headers.update(
             {
                 "User-Agent": self.ua,

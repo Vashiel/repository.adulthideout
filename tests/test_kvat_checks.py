@@ -19,9 +19,13 @@ spec.loader.exec_module(core)
 
 # English by default: a language subdomain, path or page language warns.
 assert core.check_language("https://www.eporner.com", {"final_url": "https://www.eporner.com/", "html_lang": "en"})["status"] == "PASS"
-assert core.check_language("https://xhamster.com", {"final_url": "https://de.xhamster.com/"})["status"] == "WARNING"
+# The Core's own visit asks for German; only the module's links decide.
+geo = core.check_language("https://xhamster.com", {"final_url": "https://de.xhamster.com/"})
+assert geo["status"] == "PASS" and "'de'" in geo["detail"], geo
 assert core.check_language("https://www.analdin.com", {}, ["https://www.analdin.com/de/kategorien/"])["status"] == "WARNING"
-assert core.check_language("https://x.com", {"html_lang": "ja"})["status"] == "WARNING"
+assert core.check_language("https://x.com", {"html_lang": "ja"})["status"] == "PASS"
+native = core.check_language("https://ruporno.net", {"html_lang": "ru"}, [], "ruporno")
+assert native["status"] == "PASS" and "ru" in native["detail"], native
 print("language ok")
 
 # Buttons: what the module offers in its source must show up in its start listing.

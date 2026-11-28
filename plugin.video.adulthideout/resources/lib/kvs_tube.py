@@ -45,7 +45,14 @@ class KVSTubeWebsite(BaseWebsite):
             "AppleWebKit/537.36 (KHTML, like Gecko) "
             "Chrome/125.0.0.0 Safari/537.36"
         )
-        self.session = requests.Session()
+        self.session = self._new_session()
+
+    @staticmethod
+    def _new_session():
+        session = requests.Session()
+        # KVS picks the page language by visitor IP unless kt_lang is set (de.justporn.com for Germany).
+        session.cookies.set("kt_lang", "en")
+        return session
 
     def _headers(self, referer=None, accept="text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"):
         return {
@@ -85,7 +92,7 @@ class KVSTubeWebsite(BaseWebsite):
             except Exception as exc:
                 last_error = exc
                 self.logger.warning("%s request error for %s: %s", self.label or self.name, url, exc)
-                self.session = requests.Session()
+                self.session = self._new_session()
             if attempt < max_retries:
                 xbmc.sleep(650 * attempt)
         self.logger.error("%s failed to fetch %s: %s", self.label or self.name, url, last_error)

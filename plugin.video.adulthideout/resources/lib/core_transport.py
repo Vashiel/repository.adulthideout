@@ -101,6 +101,9 @@ def _cookie_list(cookie_header, url):
         name, sep, value = pair.strip().partition("=")
         if sep and name:
             cookies.append({"name": name, "value": value, "domain": host})
+    # KVS sites (justporn, ikisoda, analdin ...) choose their language by IP unless kt_lang is set.
+    if not any(cookie["name"] == "kt_lang" for cookie in cookies):
+        cookies.append({"name": "kt_lang", "value": "en", "domain": host})
     return cookies
 
 

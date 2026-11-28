@@ -40,7 +40,7 @@ class TubepornclassicWebsite(BaseWebsite):
         headers = {
             'User-Agent': 'Mozilla/5.0',
             'Accept': 'application/json' if is_json else 'text/html',
-            'Cookie': 'kt_lang=de; _agev=1'
+            'Cookie': 'kt_lang=en; _agev=1'
         }
         if referer:
             headers['Referer'] = referer
