@@ -1049,11 +1049,38 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
         with opener.open(urllib.request.Request(clean_url, headers=sanitized_headers), timeout=timeout) as resp:
             return resp.status, resp.headers.get("Content-Type", ""), resp.read(512)
 
+    def player_fetch():
+        """First bytes through Kodi's own file layer (curl), the way the player opens the stream."""
+        player_headers = {k: v for k, v in sanitized_headers.items() if k.lower() != "range"}
+        path = clean_url + ("|" + urllib.parse.urlencode(player_headers) if player_headers else "")
+        handle = xbmcvfs.File(path)
+        try:
+            return bytes(handle.readBytes(512) or b"")
+        finally:
+            handle.close()
+
+    def looks_html(data):
+        return bytes(data[:64]).lstrip().lower().startswith((b"<!doctype", b"<html", b"<head", b"<body"))
+
     try:
         code, content_type, data = fetch()
+        if looks_html(data):
+            # Kodi's Python (3.8 on Windows) gets an HTML page from some CDNs whose streams
+            # Kodi's player opens fine; the player's own answer decides.
+            try:
+                played = player_fetch()
+            except Exception:
+                played = b""
+            if played and not looks_html(played):
+                return {
+                    "status": "PASS",
+                    "http_status": code,
+                    "content_type": "via Kodi player",
+                    "bytes_verified": len(played),
+                    "stream_url": sanitize_text(clean_url),
+                }
         if True:
-            prefix = bytes(data[:64]).lstrip().lower()
-            if prefix.startswith((b"<!doctype", b"<html", b"<head", b"<body")):
+            if looks_html(data):
                 return {
                     "status": "FAILED",
                     "http_status": code,
