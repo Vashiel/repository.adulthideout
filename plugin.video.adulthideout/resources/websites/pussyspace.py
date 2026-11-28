@@ -104,7 +104,10 @@ class PussySpace(BaseWebsite):
         html = r.text
 
         u64hash = None
-        pattern = r"\}\s*\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*['\"]?(\d+)['\"]?\s*,\s*['\"]?(\d+)['\"]?\s*,\s*'((?:[^'\\]|\\.)*)'\.split\('\|'\)"
+        # multiShowPlayer(id, source): the player endpoint is get/player/<source>/ (xv, yj, ...).
+        source = "xv"
+        call = r"multiShowPlayer\s*\(\s*\\?['\"]([^'\\]+)\\?['\"](?:\s*,\s*\\?['\"]([a-z0-9]+))?"
+        pattern =r"\}\s*\(\s*'((?:[^'\\]|\\.)*)'\s*,\s*['\"]?(\d+)['\"]?\s*,\s*['\"]?(\d+)['\"]?\s*,\s*'((?:[^'\\]|\\.)*)'\.split\('\|'\)"
         packed_matches = re.finditer(pattern, html)
 
         for match in packed_matches:
@@ -112,22 +115,24 @@ class PussySpace(BaseWebsite):
                 p, a, c, k_str = match.groups()
                 unpacked = self._unpack_dean_edwards(p, int(a), int(c), k_str.split('|'))
                 if unpacked:
-                    msp_match = re.search(r"multiShowPlayer\s*\(\s*\\?['\"]([^'\\]+)\\?['\"]", unpacked)
+                    msp_match = re.search(call, unpacked)
                     if msp_match:
                         u64hash = msp_match.group(1)
+                        source = msp_match.group(2) or source
                         break
             except Exception: pass
 
         if not u64hash:
-            msp_match = re.search(r"multiShowPlayer\s*\(\s*\\?['\"]([^'\\]+)\\?['\"]", html)
+            msp_match = re.search(call, html)
             if msp_match:
                 u64hash = msp_match.group(1)
+                source = msp_match.group(2) or source
 
         if not u64hash:
             xbmc.log("PussySpace: Could not find player KEY", xbmc.LOGERROR)
             return None
 
-        hs_url = "https://www.pussyspace.com/get/player/xv/"
+        hs_url = "https://www.pussyspace.com/get/player/{}/".format(source)
         hs_data = {"id": u64hash}
         hs_headers = headers.copy()
         hs_headers['X-Requested-With'] = 'XMLHttpRequest'

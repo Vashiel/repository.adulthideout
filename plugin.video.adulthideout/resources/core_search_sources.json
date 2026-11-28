@@ -1705,19 +1705,6 @@
 "search_url": "https://punishworld.com/?s={}"
 },
 {
-"base_url": "https://www.pussyspace.com/",
-"id": "pussyspace",
-"profile": {
-"fields": {
-"duration": [
-"<span class=\"video_duration\">([^<]+)</span>"
-]
-},
-"item": "<div id=\"vid_\\d+\" class=\"video_div\">.*?<a[^>]*href=\"(?P<url>[^\"]+)\"[^>]*>.*?<img[^>]*src=\"(?P<thumb>[^\"]+)\"[^>]*>.*?<div class=\"ts3\"><a[^>]*>(?P<title>.*?)</a>"
-},
-"search_url": "https://www.pussyspace.com/search?q={}"
-},
-{
 "base_url": "https://www.redtube.com/",
 "id": "redtube",
 "profile": {

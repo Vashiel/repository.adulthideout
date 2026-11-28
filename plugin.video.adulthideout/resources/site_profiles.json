@@ -920,16 +920,6 @@
    }
   }
  },
- "pussyspace": {
-  "profile": {
-   "item": "<div id=\"vid_\\d+\" class=\"video_div\">.*?<a[^>]*href=\"(?P<url>[^\"]+)\"[^>]*>.*?<img[^>]*src=\"(?P<thumb>[^\"]+)\"[^>]*>.*?<div class=\"ts3\"><a[^>]*>(?P<title>.*?)</a>",
-   "fields": {
-    "duration": [
-     "<span class=\"video_duration\">([^<]+)</span>"
-    ]
-   }
-  }
- },
  "redtube": {
   "search_url": "https://www.redtube.com/?search={}",
   "profile": {

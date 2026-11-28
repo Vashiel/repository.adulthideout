@@ -215,5 +215,19 @@ def resolve(url, referer=None, headers=None):
         "Origin": origin,
         "Accept": "*/*",
     }
+    if "/hls3/" in stream_url:
+        # hls3's own server is sometimes down (TLS reset, 2026-11-28) while the signed hls2
+        # playlist on acek-cdn still serves real TS segments to the player's headers.
+        try:
+            alive = session.get(stream_url, headers=stream_headers, timeout=10).status_code == 200
+        except Exception:
+            alive = False
+        if not alive:
+            for content in [response.text] + _unpack_all(response.text):
+                hls2 = _extract_links_object(content).get("hls2")
+                if hls2:
+                    _log("hls3 unreachable, using hls2")
+                    stream_url = _absolute_url(hls2, embed_url)
+                    break
     _log("Resolved via {}: {}".format(parsed.netloc, stream_url[:120]))
     return stream_url, stream_headers
