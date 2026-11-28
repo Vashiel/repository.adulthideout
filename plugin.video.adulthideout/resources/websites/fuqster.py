@@ -139,7 +139,10 @@ class Fuqster(BaseWebsite):
             return
 
         source_match = re.search(r'<source src="([^"]+\.mp4[^"]*)"', content) or re.search(
-            # Newer pages only carry the signed CDN link in a script.
+            # Since 2026-11 the signed link is the JSON-LD contentUrl (<hash>/720.mp4); data-sources
+            # on the page belong to the "up next" cards, not to this video.
+            r'"contentUrl"\s*:\s*"(https://cdn\d*\.fuqster\.com/[^"]+\.mp4\?secure=[^"]+)"', content) or re.search(
+            # Older pages only carry the signed CDN link in a script.
             r'(https://cdn\d*\.fuqster\.com/\d+/\d+/\d+(?:_\d+p)?\.mp4\?secure=[^"\'\s<>]+)', content)
         if not source_match:
             self.notify_error("Could not find a playable video stream.")

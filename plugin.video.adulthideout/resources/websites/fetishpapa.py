@@ -123,7 +123,12 @@ class FetishPapa(BaseWebsite):
         content = self._get(url, self.base_url)
         sources = re.search(r'sources\s*:\s*\{"hls"\s*:\s*\[([\s\S]*?)\]\s*\}', content or "", re.I)
         if not sources:
-            return None
+            # Since 2026-11 the player gets one multi-quality master playlist: {"hlsAuto":"..."}.
+            auto = re.search(r'sources\s*:\s*\{\s*"hlsAuto"\s*:\s*"([^"]+)"', content or "", re.I)
+            if not auto:
+                return None
+            stream_url = html.unescape(auto.group(1)).replace("\\/", "/")
+            return {"url": stream_url, "headers": self._headers(url, "*/*"), "extension": "m3u8"}
         candidates = []
         for stream, quality in re.findall(r'"src"\s*:\s*"([^"]+)"\s*,\s*"quality"\s*:\s*"([^"]+)"', sources.group(1), re.I):
             stream = html.unescape(stream).replace("\\/", "/")

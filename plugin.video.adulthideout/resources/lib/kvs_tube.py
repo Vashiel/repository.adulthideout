@@ -376,6 +376,18 @@ class KVSTubeWebsite(BaseWebsite):
             self.logger.warning("%s stream probe failed for %s: %s", self.label or self.name, stream_url, exc)
             return False
 
+    def _signed_content_url(self, html_content):
+        """The video's own signed CDN link from JSON-LD contentUrl, or None.
+
+        Sites of this family that left the KVS player (fapnfuck, w1mp, 2026-11) name it there;
+        the KVS embed they still link answers its get_file with 404.
+        """
+        site = urllib.parse.urlparse(self.base_url).netloc.split(".")[-2:]
+        for candidate in re.findall(r'"contentUrl"\s*:\s*"(https://cdn\d*\.[a-z0-9.-]+/[^"]+\.mp4\?secure=[^"]+)"', html_content or "", re.IGNORECASE):
+            if urllib.parse.urlparse(candidate).netloc.split(".")[-2:] == site:
+                return html.unescape(candidate).replace("\\/", "/")
+        return None
+
     def _extract_stream_url(self, html_content, referer=None):
         urls = {}
         license_match = re.search(r'license_code\s*:\s*[\'"]([^\'"]+)[\'"]', html_content or "", re.IGNORECASE)
@@ -423,10 +435,10 @@ class KVSTubeWebsite(BaseWebsite):
     def resolve_recording_stream(self, url):
         html_content = self._get(url, referer=self.base_url)
         referer = url
-        stream_url = None
+        stream_url = self._signed_content_url(html_content)
         # Some sites play from a partner's KVS embed (<iframe src=".../embed/<id>">) instead of
         # carrying the player variables themselves (extreme.adult, camhub via x-x-x.tube).
-        if not re.search(r'video_?url\s*:', html_content or "", re.IGNORECASE):
+        if not stream_url and not re.search(r'video_?url\s*:', html_content or "", re.IGNORECASE):
             # iframes first, then the page's own "embedUrl"; the first one with a player wins.
             embeds = re.findall(r'<iframe\b[^>]+src=["\'](https?://[^"\']+/embed/\d+/?)["\']', html_content or "", re.IGNORECASE)
             embeds += re.findall(r'"embedUrl"\s*:\s*["\'](https?://[^"\']+/embed/\d+/?)["\']', html_content or "", re.IGNORECASE)

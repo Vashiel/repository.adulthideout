@@ -28,7 +28,8 @@ class LatestPornVideo(WordPressApiTube):
     def resolve_recording_stream(self, url):
         page_html = self._get(url, referer=self.base_url)
         match = re.search(
-            r'<iframe\b[^>]+src=["\'](https?://(?:www\.)?(?:luluvdo|lulustream|lulu)[^"\']+)',
+            # lplaygo.com is LuLuStream under another name (embeds since 2026-11).
+            r'<iframe\b[^>]+src=["\'](https?://(?:www\.)?(?:luluvdo|lulustream|lulu|lplaygo)[^"\']+)',
             page_html or "",
             re.IGNORECASE,
         )

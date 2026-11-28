@@ -28,15 +28,18 @@ class YesPornPleaseXXX(WordPressApiTube):
     def resolve_recording_stream(self, url):
         page_html = self._get(url, referer=self.base_url)
         match = re.search(r'player-x\.php\?q=([^"\'&]+)', page_html or "", re.IGNORECASE)
-        if not match:
-            return None
-        try:
-            encoded = html.unescape(match.group(1))
-            decoded = base64.b64decode(encoded + "===").decode("utf-8", "replace")
-            player_tag = urllib.parse.unquote(decoded)
-        except Exception as exc:
-            self.logger.warning("[yespornpleasexxx] Player payload decode failed: %s", exc)
-            return None
+        if match:
+            try:
+                encoded = html.unescape(match.group(1))
+                decoded = base64.b64decode(encoded + "===").decode("utf-8", "replace")
+                player_tag = urllib.parse.unquote(decoded)
+            except Exception as exc:
+                self.logger.warning("[yespornpleasexxx] Player payload decode failed: %s", exc)
+                return None
+        else:
+            # Since 2026-11 the <video><source> tag sits HTML-escaped in the page itself.
+            player_tag = re.sub(r'(?:src|href)=["\'][^"\']*preview[^"\']*["\']', "", html.unescape(page_html or ""))
+            player_tag = (re.search(r'<source\b[^>]*>', player_tag, re.IGNORECASE) or [""])[0]
         stream = re.search(r'(?:src|href)=["\'](https?://[^"\']+\.mp4[^"\']*)', player_tag, re.IGNORECASE)
         if not stream:
             return None

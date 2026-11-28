@@ -27,6 +27,10 @@ class GoPerv(KVSTubeWebsite):
         )
 
     def _extract_stream_url(self, html_content, referer=None):
+        # Since 2026-11 the clip (~1 min) is the JSON-LD contentUrl under /preview/.
+        content_url = re.search(r'"contentUrl"\s*:\s*"(https?://[^"]+\.mp4[^"]*)"', html_content or "", re.IGNORECASE)
+        if content_url:
+            return html.unescape(content_url.group(1)).replace("\\/", "/")
         candidates = []
         for value in re.findall(
             r'https?://[^"\'\\<>\s]+\.mp4(?:\?[^"\'\\<>\s]*)?',
