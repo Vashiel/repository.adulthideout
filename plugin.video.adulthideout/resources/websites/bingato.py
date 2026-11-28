@@ -53,7 +53,8 @@ class Bingato(BaseWebsite):
         content = self._get(self._page_url(url, page))
         seen = set()
         for block in re.split(r'(?=<div\b[^>]+class=["\'][^"\']*\bitem\b[^"\']*["\'])', content, flags=re.I):
-            link = re.search(r'<a\b[^>]+href=["\']([^"\']*/item/[^"\']+)', block, re.I)
+            # Video pages moved from /item/<slug> to /video/<slug> (2026-11).
+            link = re.search(r'<a\b[^>]+href=["\']([^"\']*/(?:item|video)/[^"\']+)', block, re.I)
             title = re.search(r'<a\b[^>]+title=["\']([^"\']+)', block, re.I)
             image = re.search(r'<img\b[^>]+(?:data-original|src)=["\']([^"\']+)', block, re.I)
             duration = re.search(r'(?:duration|time)[^>]*>([^<]+)', block, re.I)
@@ -67,7 +68,8 @@ class Bingato(BaseWebsite):
             info = {"title": name, "plot": name}
             if length: info["duration"] = self.convert_duration(length)
             self.add_link("{} [COLOR lime]({})[/COLOR]".format(name, length) if length else name, target, 4, image.group(1) if image else self.icon, self.fanart, info_labels=info)
-        if seen and re.search(r'href=["\'](?:/|https://bingato\.com/)?\?page={}'.format(page + 1), content, re.I):
+        # The pager is a script now (Next is a <span>); ?page=N still works, so a full page gets Next.
+        if seen and (len(seen) >= 24 or re.search(r'href=["\'](?:/|https://bingato\.com/)?\?page={}'.format(page + 1), content, re.I)):
             self.add_dir("Next Page", url, 2, self.icon, page=page + 1)
         self.end_directory("videos")
 

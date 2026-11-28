@@ -22,6 +22,19 @@ except ImportError:
     HAS_CLOUDSCRAPER = False
     import requests
 
+
+# store.externulls.com moved its listings from /facts/tag?id=|slug= to /tag/videos/<slug> (2026-11);
+# the old index tag 27173 is the slug "index". The API wants limit >= 10.
+TAG_VIDEOS = "https://store.externulls.com/tag/videos/{slug}?limit=24&offset={offset}"
+
+
+def legacy_tag_url(url):
+    """Links saved before the API move point at /facts/tag; map them to /tag/videos."""
+    match = re.match(r"https://store\.externulls\.com/facts/tag\?(id=27173|slug=([^&]+))(?:&limit=\d+)?(?:&offset=(\d+))?", url or "")
+    if not match:
+        return url
+    return TAG_VIDEOS.format(slug=match.group(2) or "index", offset=match.group(3) or 0)
+
 class BeegWebsite(BaseWebsite):
     def __init__(self, addon_handle):
         super().__init__(name='beeg', base_url='https://beeg.com', search_url='https://beeg.com/search?q={}', addon_handle=addon_handle)
@@ -74,7 +87,7 @@ class BeegWebsite(BaseWebsite):
 
         for page_idx in range(max_pages):
             offset = page_idx * 24
-            data = self._fetch_api_json(f"https://store.externulls.com/facts/tag?id=27173&limit=24&offset={offset}")
+            data = self._fetch_api_json(TAG_VIDEOS.format(slug="index", offset=offset))
             if not isinstance(data, list):
                 continue
 
@@ -102,17 +115,17 @@ class BeegWebsite(BaseWebsite):
         }
 
     def process_content(self, url):
-        final_url = url
+        final_url = legacy_tag_url(url)
         if url == "BOOTSTRAP" or url == self.base_url or url == self.base_url + "/":
-            final_url = "https://store.externulls.com/facts/tag?id=27173&limit=24&offset=0"
-        elif "/tag/" in url:
-            final_url = f"https://store.externulls.com/facts/tag?slug={url.split('/tag/')[-1].strip('/')}&limit=24&offset=0"
+            final_url = TAG_VIDEOS.format(slug="index", offset=0)
+        elif "/tag/" in url and "externulls.com/" not in url:
+            final_url = TAG_VIDEOS.format(slug=url.split('/tag/')[-1].strip('/'), offset=0)
         elif url == "TAGS_MENU":
             return self.process_categories('all')
         elif url.startswith("CAT_TYPE:"):
              return self.process_categories(url.split(":")[1])
 
-        if "id=27173" in final_url:
+        if "/tag/videos/index?" in final_url:
             self.add_dir('[COLOR blue]Search[/COLOR]', '', 5, self.icons.get('search'))
             self.add_dir('[COLOR yellow]Categories[/COLOR]', 'TAGS_MENU', 2, self.icons.get('categories'))
 
@@ -154,13 +167,13 @@ class BeegWebsite(BaseWebsite):
         else:
             tags = collected.get(cat_key, [])
         for tag in tags:
-            self.add_dir(tag['name'].title(), f"https://store.externulls.com/facts/tag?slug={tag['slug']}&limit=24&offset=0", 2, tag['icon'])
+            self.add_dir(tag['name'].title(), TAG_VIDEOS.format(slug=tag['slug'], offset=0), 2, tag['icon'])
         self.end_directory()
 
     def search(self, query):
         if not query: return
         search_slug = urllib.parse.quote(query.lower().strip().replace(' ', '-'))
-        search_url = f"https://store.externulls.com/facts/tag?slug={search_slug}&limit=24&offset=0"
+        search_url = TAG_VIDEOS.format(slug=search_slug, offset=0)
         data = self._fetch_api_json(search_url)
         if isinstance(data, list) and len(data) > 0:
             self.process_content(search_url)
@@ -170,7 +183,7 @@ class BeegWebsite(BaseWebsite):
             matches = [tag for group in collected.values() for tag in group if query_lower in tag['name'].lower()]
             if matches:
                 for tag in matches:
-                    self.add_dir(f"{tag['name'].title()} [Tag]", f"https://store.externulls.com/facts/tag?slug={tag['slug']}&limit=24&offset=0", 2, tag['icon'])
+                    self.add_dir(f"{tag['name'].title()} [Tag]", TAG_VIDEOS.format(slug=tag['slug'], offset=0), 2, tag['icon'])
                 self.end_directory()
             else:
                 self.notify_error(f"No results for: {query}")
