@@ -164,7 +164,8 @@ class WordPressApiTube(BaseWebsite):
         items = []
         seen = set()
         for attributes, block in re.findall(
-            r'<article\b([^>]*\sclass=["\'][^"\']*(?:loop-video|post-item)[^"\']*["\'][^>]*)>([\s\S]*?)</article>',
+            # "card": the theme watchpornx moved to in 2026-11 (<article class="card">).
+            r'<article\b([^>]*\sclass=["\'][^"\']*(?:loop-video|post-item|\bcard\b)[^"\']*["\'][^>]*)>([\s\S]*?)</article>',
             page_html or "", re.IGNORECASE,
         ):
             link = re.search(

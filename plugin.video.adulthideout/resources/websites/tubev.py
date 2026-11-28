@@ -141,6 +141,10 @@ class Tubev(BaseWebsite):
             )
             if img_match:
                 thumb = html.unescape(img_match.group(1).strip())
+            # src is a zero.png spacer; the real image is the largest srcset entry.
+            srcset = re.search(r'<img\b[^>]+\s(?:data-)?srcset=["\']([^"\']+)["\']', block, re.IGNORECASE)
+            if srcset and (not thumb or "zero.png" in thumb):
+                thumb = html.unescape(srcset.group(1)).split(",")[-1].strip().split(" ")[0]
             if thumb.startswith("//"):
                 thumb = "https:" + thumb
             elif thumb.startswith("/"):

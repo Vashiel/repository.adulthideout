@@ -173,7 +173,8 @@ class Porn7(BaseWebsite):
             hashed = hashlib.md5(url.encode("utf-8")).hexdigest()
             for ext in (".jpg", ".jpeg", ".png", ".gif", ".webp"):
                 cached = os.path.join(self._thumb_cache_dir, hashed + ext)
-                if xbmcvfs.exists(cached):
+                # An interrupted write leaves an empty file; download that one again.
+                if xbmcvfs.exists(cached) and os.path.getsize(cached) > 0:
                     return cached
 
             headers = {
@@ -190,7 +191,7 @@ class Porn7(BaseWebsite):
 
             ext = self._detect_image_ext(data, url)
             local_path = os.path.join(self._thumb_cache_dir, hashed + ext)
-            with xbmcvfs.File(local_path, "wb") as fh:
+            with open(local_path, "wb") as fh:  # translated, real path: plain file I/O
                 fh.write(data)
             return local_path
         except Exception as exc:
@@ -226,6 +227,11 @@ class Porn7(BaseWebsite):
             elif value.startswith("/"):
                 value = urllib.parse.urljoin(self.base_url, value)
             return value
+        # Same theme as tubev: src is a zero.png spacer, the real image is the last srcset entry.
+        srcset = re.search(r'\s(?:data-)?srcset="([^"]+)"', block, re.IGNORECASE)
+        if srcset:
+            value = html.unescape(srcset.group(1)).split(",")[-1].strip().split(" ")[0]
+            return "https:" + value if value.startswith("//") else urllib.parse.urljoin(self.base_url, value)
         return ""
 
     def _get_sort_index(self):

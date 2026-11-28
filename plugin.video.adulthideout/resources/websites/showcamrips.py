@@ -89,8 +89,9 @@ class ShowCamRips(BaseWebsite):
         path = os.path.join(
             self._temp_dir, "adulthideout_showcamrips_{}_art{}".format(video_id, ext)
         )
-        if os.path.isfile(path):
-            return path
+        for cached in (path, os.path.splitext(path)[0] + ".webp"):
+            if os.path.isfile(cached):
+                return cached
         try:
             padded = re.sub(r"\s+", "", encoded)
             while len(padded) % 4 != 0:
@@ -98,16 +99,21 @@ class ShowCamRips(BaseWebsite):
             raw = base64.b64decode(padded, validate=True)
             os.makedirs(self._temp_dir, exist_ok=True)
             if HAS_PIL:
-                img = Image.open(io.BytesIO(raw))
-                out = io.BytesIO()
-                img.convert("RGB").save(out, format="JPEG", quality=85)
-                with open(path, "wb") as handle:
-                    handle.write(out.getvalue())
-                return path
-            else:
-                with open(path, "wb") as handle:
-                    handle.write(raw)
-                return path
+                try:
+                    img = Image.open(io.BytesIO(raw))
+                    out = io.BytesIO()
+                    img.convert("RGB").save(out, format="JPEG", quality=85)
+                    with open(path, "wb") as handle:
+                        handle.write(out.getvalue())
+                    return path
+                except Exception:
+                    # Kodi's bundled PIL cannot read WebP, which the site sends labelled as png.
+                    pass
+            if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+                path = os.path.splitext(path)[0] + ".webp"
+            with open(path, "wb") as handle:
+                handle.write(raw)
+            return path
         except Exception:
             return self.icon
 

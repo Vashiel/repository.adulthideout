@@ -46,8 +46,11 @@ class HairyDivas(KVSTubeWebsite):
     def _extract_videos(self, html_content):
         videos = []
         seen = set()
+        # Cards since 2026-11: <article class="u-card card" data-duration="<s>"> with <img src>;
+        # before that: <div class="b-thumb-item js-thumb"> with <img data-src>.
         blocks = re.split(
-            r'(?=<div\b[^>]+class=["\'][^"\']*\bb-thumb-item\s+js-thumb\b[^"\']*["\'])',
+            r'(?=<div\b[^>]+class=["\'][^"\']*\bb-thumb-item\s+js-thumb\b[^"\']*["\']'
+            r'|<article\b[^>]+class=["\'][^"\']*\bu-card\b[^"\']*["\'])',
             html_content or "",
             flags=re.IGNORECASE,
         )
@@ -64,12 +67,13 @@ class HairyDivas(KVSTubeWebsite):
                 continue
             seen.add(video_url)
             title = self._clean(link.group(2))
-            image = re.search(r'<img\b[^>]+data-src=["\']([^"\']+)', block, re.IGNORECASE)
+            image = (re.search(r'<img\b[^>]+data-src=["\']([^"\']+)', block, re.IGNORECASE)
+                     or re.search(r'<img\b[^>]*\ssrc=["\'](https?://[^"\']+)', block, re.IGNORECASE))
             thumb = self._absolute(image.group(1)) if image else self.icon
             if image:
                 thumb = build_thumb_url(thumb, referer=self.base_url)
             duration_match = re.search(
-                r'class=["\'][^"\']*b-thumb-item__duration[^"\']*["\'][^>]*>([^<]+)',
+                r'class=["\'][^"\']*(?:b-thumb-item__duration|u-card-chip)[^"\']*["\'][^>]*>([^<]+)',
                 block,
                 re.IGNORECASE,
             )

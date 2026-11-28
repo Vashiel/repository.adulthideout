@@ -1295,7 +1295,16 @@ def check_thumbnails(thumbs, probe, icon=""):
     if not sources:
         return make_check("FAILED", "no videos to check")
     total = len(sources)
-    placeholders = sum(1 for source in sources if is_placeholder_thumb(source, icon))
+
+    def placeholder(source):
+        # A web address named like a placeholder is one only when several videos share it:
+        # bdsmvilla serves each real cover as .../cover/<id>/default.jpg.
+        if not is_placeholder_thumb(source, icon):
+            return False
+        remote = source.lower().startswith(("http://", "https://"))
+        return not remote or source == icon or total == 1 or sources.count(source) > 1
+
+    placeholders = sum(1 for source in sources if placeholder(source))
     most_common = max(sources.count(source) for source in set(sources))
     test_index = min(TEST_VIDEO_INDEX, total - 1)
     if placeholders * 2 > total:
@@ -1303,7 +1312,7 @@ def check_thumbnails(thumbs, probe, icon=""):
             placeholders, total, sanitize_text(sources[test_index])[:120]))
     if total >= 4 and most_common * 2 > total:
         return make_check("WARNING", "{} of {} videos share the same image".format(most_common, total))
-    if is_placeholder_thumb(sources[test_index], icon):
+    if placeholder(sources[test_index]):
         return make_check("WARNING", "thumbnail of video #{} is a placeholder".format(test_index + 1))
     if (probe or {}).get("status") in ("missing", "failed"):
         return make_check("WARNING", "thumbnail did not load: {}".format((probe or {}).get("error") or "missing"))

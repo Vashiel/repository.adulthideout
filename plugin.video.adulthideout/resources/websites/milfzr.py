@@ -86,8 +86,9 @@ class Milfzr(BaseWebsite):
             if not title or item_url in seen:
                 continue
             
-            img_match = re.search(r'<img\b[^>]*src=["\']([^"\']+)["\']', block, re.I)
-            thumb = img_match.group(1) if img_match else ""
+            # \ssrc, not src: onerror="this.src='.../default-thumb.svg'" also contains src=.
+            img_match = re.search(r'<img\b[^>]*\ssrc=["\']([^"\']+)["\']', block, re.I)
+            thumb = urllib.parse.urljoin(self.base_url, img_match.group(1)) if img_match else ""
             
             seen.add(item_url)
             items.append((title, item_url, thumb or self.icon, {"title": title, "plot": title}))

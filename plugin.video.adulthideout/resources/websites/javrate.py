@@ -92,7 +92,8 @@ class JAVRate(BaseWebsite):
         pattern = re.compile(
             r'<a\b[^>]+href=["\']([^"\']*/[Mm]ovie/[Dd]etail/[^"\']+\.html)["\']'
             r'[^>]+title=["\']([^"\']+)["\'][^>]*class=["\'][^"\']*movie-card-link[^"\']*["\']'
-            r'[^>]*>[\s\S]{0,500}?<img\b[^>]+src=["\']([^"\']+)["\']',
+            # \ssrc, not src: onerror="this.src='/imgs/movie-no-picture-s.png'" also contains src=.
+            r'[^>]*>[\s\S]{0,500}?<img\b[^>]*\ssrc=["\']([^"\']+)["\']',
             re.IGNORECASE,
         )
         for href, title, thumb in pattern.findall(content or ""):

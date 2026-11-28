@@ -326,6 +326,11 @@ def build_thumb_url(image_url, referer=None):
         if not referer:
             referer = params.get("r", [None])[0]
 
+    # Browsers send a bare origin as "https://site.com/". Without the slash Cloudflare answers
+    # 403 on some image hosts (darknessporn, punishworld, 2026-11); modules pass base_url as is.
+    if referer and not urllib.parse.urlsplit(referer).path:
+        referer += "/"
+
     # If Rust Core is healthy and running, use local proxy
     if is_core_healthy():
         port = DEFAULT_CORE_PORT
