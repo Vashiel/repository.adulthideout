@@ -28,8 +28,8 @@ class Ebalka26(KVSTubeWebsite):
     def __init__(self, addon_handle, addon=None):
         super().__init__(
             name="ebalka26",
-            base_url="https://26ebalka.ru.actor/",
-            search_url="https://26ebalka.ru.actor/search/{}/",
+            base_url="https://1ebalka.ru.actor/",
+            search_url="https://1ebalka.ru.actor/search/{}/",
             addon_handle=addon_handle,
             addon=addon,
         )
@@ -110,7 +110,7 @@ class Ebalka26(KVSTubeWebsite):
 
         context_menu = self._context_menu(self.base_url)
         matches = re.findall(
-            r'<a\b[^>]*href=["\'](https://26ebalka\.ru\.actor/categories/[^"\']+)["\'][^>]*title=["\']([^"\']+)["\'][\s\S]*?<img\b[^>]*src=["\']([^"\']+)["\']',
+            r'<a\b[^>]*href=["\'](https://[a-z0-9]*ebalka\.ru\.actor/categories/[^"\']+)["\'][^>]*title=["\']([^"\']+)["\'][\s\S]*?<img\b[^>]*src=["\']([^"\']+)["\']',
             html_content,
             re.I,
         )

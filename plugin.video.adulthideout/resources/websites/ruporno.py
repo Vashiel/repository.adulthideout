@@ -28,8 +28,8 @@ class RuPorno(KVSTubeWebsite):
     def __init__(self, addon_handle, addon=None):
         super().__init__(
             name="ruporno",
-            base_url="https://wvw.ruporno.net/",
-            search_url="https://wvw.ruporno.net/search/{}/",
+            base_url="https://wwv.ruporno.net/",
+            search_url="https://wwv.ruporno.net/search/{}/",
             addon_handle=addon_handle,
             addon=addon,
         )
