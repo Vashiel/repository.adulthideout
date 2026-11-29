@@ -86,6 +86,8 @@ class KVSTubeWebsite(BaseWebsite):
         for attempt in range(1, max_retries + 1):
             try:
                 response = self.session.get(url, headers=self._headers(referer), timeout=15)
+                if self.name == "yourdailypornvideos" and self.catalog_forbidden(response):
+                    return ""
                 if response.status_code == 200:
                     return response.text
                 last_error = "HTTP {}".format(response.status_code)

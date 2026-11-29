@@ -47,6 +47,17 @@ assert single["status"] == "PASS" and "no Next" in single["detail"], single
 print("buttons ok")
 
 # Thumbnails: evaluate the whole list and probe a spread of at most five URLs.
+with patch.object(core.xbmc, "getInfoLabel", return_value="21.3"), \
+        patch.object(core, "list_module_directory") as direct, \
+        patch.object(core, "execute_jsonrpc", return_value={"files": [{"label": "Video"}]}) as rpc:
+    assert core.get_directory(core.website_url("thisvid")) == [{"label": "Video"}]
+    assert rpc.call_args.args[0] == "Files.GetDirectory"
+    direct.assert_not_called()
+with patch.object(core.xbmc, "getInfoLabel", return_value="Tactile"), \
+        patch.object(core, "list_module_directory", return_value=[]) as direct:
+    assert core.get_directory(core.website_url("thisvid")) == []
+    direct.assert_called_once()
+
 real = ["https://cdn.x/{}.jpg".format(i) for i in range(10)]
 fifth_bad = real[:4] + ["/addon/resources/logos/x.png"] + real[5:]
 with patch.object(core, "probe_thumbnail", return_value={"status": "loaded"}) as probe:
@@ -121,6 +132,17 @@ with patch.object(core.urllib.request, "urlopen", return_value=partial):
 with patch.object(core.urllib.request, "urlopen", return_value=BytesIO(b"<!doctype html><title>not an image</title>")):
     assert core.probe_thumbnail(real[0])["status"] == "failed"
 print("thumbnails ok")
+assert core.thumbnail_from_item({"fanart": "background.jpg"}) == ""
+assert core.is_placeholder_thumb("DefaultVideo.png")
+with patch.object(core.urllib.request, "urlopen", return_value=BytesIO(b"RIFF1234WEBPVP8 ")):
+    assert core.probe_thumbnail(real[0])["status"] == "failed"
+import base64
+webp = base64.b64decode("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA")
+with patch.object(core.urllib.request, "urlopen", return_value=BytesIO(webp)) as opener:
+    assert core.probe_thumbnail(proxied)["status"] == "loaded"
+    assert opener.call_args.args[0].full_url == proxied
+assert core.check_core_search("cumlouder", "core generic")["status"] == "PASS"
+assert core.check_core_search("pervclips", "core generic")["status"] == "PASS"
 
 # urllib3 puts a relative request URL in the exception, including any signed query.
 network_error = "HTTPSConnectionPool(host='cdn.example'): Max retries exceeded with url: /media/video?file=sample&acctoken=test (connect timeout=15)"

@@ -71,6 +71,9 @@ class ListItem(object):
     def setArt(self, values):
         self._art.update(values or {})
 
+    def getArt(self, key):
+        return self._art.get(key, "")
+
     def setArtwork(self, values):
         self._art.update(values or {})
 
@@ -210,6 +213,10 @@ class Window(object):
 
 
 class WindowXML(Window):
+    pass
+
+
+class WindowDialog(Window):
     pass
 
 

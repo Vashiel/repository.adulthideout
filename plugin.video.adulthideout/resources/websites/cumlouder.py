@@ -9,7 +9,12 @@ import xbmcaddon
 import sys
 import os
 import html
+import requests
 from resources.lib.base_website import BaseWebsite
+from resources.lib.catalog_search import (
+    CATALOG_SEARCH_MORE, add_catalog_continuation, resume_catalog_search, search_catalog,
+)
+from resources.lib.core_transport import bypass
 
 try:
     addon_path = xbmcaddon.Addon().getAddonInfo('path')
@@ -119,7 +124,6 @@ class CumLouder(BaseWebsite):
             url, _ = self.get_start_url_and_label()
 
         if url == "SEARCH_MENU":
-            self.add_dir("New Search", "SEARCH_EXEC", 5, self.icons['search'])
             self.end_directory()
             return
 
@@ -129,27 +133,87 @@ class CumLouder(BaseWebsite):
             self.end_directory()
             return
 
-        if urllib.parse.urlparse(url).path in self.sort_paths.values():
-            self.add_dir("Search", "", 5, self.icons['search'])
-
         videos = self.get_listing(url, html_content=html_content)
+        self._add_videos(videos)
+        next_url = self._next_url(html_content, url)
+        if next_url:
+            self.add_dir("Next Page >>", next_url, 2, self.icons['default'])
+
+        self.end_directory()
+
+    def _add_videos(self, videos):
         for v in videos:
             self.add_link(v['label'], v['url'], 4, v['thumb'], self.fanart, info_labels=v['info'])
 
+    def _next_url(self, html_content, url):
         parsed_path = urllib.parse.urlparse(url).path.rstrip("/")
         page_match = re.search(r"/(\d+)$", parsed_path)
         current_page = int(page_match.group(1)) if page_match else 1
-        next_url = None
-        for href, number in re.findall(
-            r'<a\b[^>]*class=["\'][^"\']*btn-pagination[^"\']*["\'][^>]*href=["\']([^"\']+)["\'][^>]*>\s*(\d+)\s*</a>',
+        listing_path = parsed_path[:page_match.start()] if page_match else parsed_path
+        next_path = "{}/{}".format(listing_path, current_page + 1)
+        for anchor in re.findall(
+            r'<a\b[^>]*class=["\'][^"\']*\bbtn-pagination\b[^"\']*["\'][^>]*>',
             html_content,
             re.IGNORECASE,
         ):
-            if int(number) == current_page + 1:
-                next_url = urllib.parse.urljoin(self.base_url, html.unescape(href))
-                break
-        if next_url:
-            self.add_dir("Next Page >>", next_url, 2, self.icons['default'])
+            href = re.search(r'\shref=["\']([^"\']+)["\']', anchor, re.IGNORECASE)
+            if href:
+                candidate = urllib.parse.urljoin(self.base_url, html.unescape(href.group(1)))
+                parts = urllib.parse.urlsplit(candidate)
+                if parts.netloc == urllib.parse.urlsplit(self.base_url).netloc and parts.path.rstrip("/") == next_path:
+                    return candidate
+        return None
+
+    def handle_search_entry(self, url, mode, name, action=None):
+        if action == CATALOG_SEARCH_MORE:
+            return resume_catalog_search(self, url)
+        return super().handle_search_entry(url, mode, name, action)
+
+    def search(self, query, catalog_url=None):
+        if not query or not query.strip():
+            return
+
+        with requests.Session() as session:
+            session.headers.update({
+                "User-Agent": self.scraper.headers.get("User-Agent", "Mozilla/5.0"),
+                "Referer": self.base_url + "/",
+                "Accept-Language": "en-US,en;q=0.9",
+            })
+
+            def read_page(url):
+                try:
+                    with bypass():
+                        response = session.get(url, timeout=(4, 6))
+                except requests.RequestException:
+                    return [], None
+                if response.status_code != 200 or response.headers.get("cf-mitigated") == "challenge":
+                    return [], None
+                if urllib.parse.urlsplit(response.url).path.rstrip("/") == "/404":
+                    return [], None
+                content = response.text
+                return self.get_listing(url, html_content=content), self._next_url(content, url)
+
+            if not catalog_url:
+                slug = urllib.parse.quote("-".join(query.lower().split()), safe="")
+                tag_url = self.search_url.format(slug)
+                videos, next_url = read_page(tag_url)
+                if videos:
+                    self._add_videos(videos)
+                    if next_url:
+                        self.add_dir("Next Page >>", next_url, 2, self.icons['default'])
+                    return self.end_directory()
+                catalog_url, _ = self.get_start_url_and_label()
+
+            videos, pages, next_url = search_catalog(
+                query, catalog_url, read_page, lambda item: item['info']['title'], base_url=self.base_url,
+            )
+
+        self._add_videos(videos)
+        if pages:
+            self.notify_info("{} matches in {} catalog pages".format(len(videos), pages))
+            add_catalog_continuation(self, query, next_url)
+        else:
+            self.notify_error("Could not load the CumLouder catalog for search")
 
         self.end_directory()
 

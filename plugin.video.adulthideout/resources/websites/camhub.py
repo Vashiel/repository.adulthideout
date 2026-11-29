@@ -3,6 +3,9 @@
 
 import re
 
+import requests
+
+from resources.lib.core_transport import bypass
 from resources.lib.kvs_tube import KVSTubeWebsite
 
 
@@ -30,6 +33,21 @@ class CamHub(KVSTubeWebsite):
             addon_handle=addon_handle,
             addon=addon,
         )
+
+    def _get(self, url, referer=None, max_retries=None):
+        try:
+            with bypass():
+                response = requests.get(url, headers=self._headers(referer), timeout=(3, 5))
+            if response.ok:
+                return response.text
+            self.logger.warning("CamHub catalog returned HTTP %s", response.status_code)
+        except requests.RequestException as exc:
+            self.logger.warning("CamHub catalog request failed: %s", type(exc).__name__)
+        return ""
+
+    def _pick_thumb(self, img_tag):
+        thumb = super()._pick_thumb(img_tag)
+        return re.sub(r"/\d+x\d+/\d+\.jpg$", "/preview.jpg", thumb) if thumb else thumb
 
     def _include_video_block(self, block):
         # Members-only videos carry the "private" class and do not play without an account.

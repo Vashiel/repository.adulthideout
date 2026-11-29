@@ -12,6 +12,10 @@ import hashlib
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from resources.lib.base_website import BaseWebsite
+from resources.lib.catalog_search import (
+    CATALOG_SEARCH_MORE, add_catalog_continuation, resume_catalog_search, search_catalog,
+)
+from resources.lib.core_transport import bypass
 
 class PervClipsWebsite(BaseWebsite):
     def __init__(self, addon_handle, addon=None):
@@ -212,9 +216,14 @@ class PervClipsWebsite(BaseWebsite):
         return f"{self.base_url}{path}", label
 
     def make_request(self, url):
+        return self._request_page(url, timeout=15)
+
+    def _request_page(self, url, timeout):
         try:
             req = urllib.request.Request(url, headers={'User-Agent': "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"})
-            with urllib.request.urlopen(req, timeout=15) as response:
+            with urllib.request.urlopen(req, timeout=timeout) as response:
+                if response.headers.get("cf-mitigated") == "challenge":
+                    return None
                 return response.read().decode('utf-8')
         except Exception:
             return None
@@ -230,41 +239,34 @@ class PervClipsWebsite(BaseWebsite):
                 self.end_directory()
                 return
 
-            def download_thumb_task(video):
-                thumb_path = None
-                for cand in video['candidates']:
-                    if not cand: continue
-                    if cand.startswith('//'): cand = 'https:' + cand
-                    elif not cand.startswith('http'): cand = urllib.parse.urljoin(self.base_url, cand)
-                    
-                    found = self._download_and_validate_thumb(cand)
-                    if found:
-                        thumb_path = found
-                        break
-                return (video, thumb_path)
-
-            results = []
-            with ThreadPoolExecutor(max_workers=10) as executor:
-                futures = [executor.submit(download_thumb_task, v) for v in videos]
-                for future in as_completed(futures):
-                    try:
-                        results.append(future.result())
-                    except:
-                        pass
-            
-            results_map = {v['url']: path for v, path in results}
-            
-            for video in videos:
-                video_url = video['url']
-                local_thumb = results_map.get(video_url) or self.fanart
-                
-                self.add_link(video['title'], video_url, 4, local_thumb, self.fanart)
-
+            self._add_videos(videos)
             self.add_next_button(content, url)
         self.end_directory()
 
+    def _add_videos(self, videos):
+        def download_thumb_task(video):
+            for candidate in video['candidates']:
+                if candidate:
+                    thumb_url = urllib.parse.urljoin(self.base_url, candidate)
+                    thumb = self._download_and_validate_thumb(thumb_url)
+                    if thumb:
+                        return video['url'], thumb
+            return video['url'], None
+
+        thumbs = {}
+        with ThreadPoolExecutor(max_workers=10) as executor:
+            futures = [executor.submit(download_thumb_task, video) for video in videos]
+            for future in as_completed(futures):
+                try:
+                    url, thumb = future.result()
+                    thumbs[url] = thumb
+                except Exception:
+                    pass
+
+        for video in videos:
+            self.add_link(video['title'], video['url'], 4, thumbs.get(video['url']) or self.fanart, self.fanart)
+
     def add_basic_dirs(self, current_url):
-        self.add_dir('[COLOR blue]Search[/COLOR]', '', 5, self.icons['search'])
         
         content_id = f"{self.name}_content_type"
         content_index = int(self.addon.getSetting(content_id) or '0')
@@ -329,14 +331,13 @@ class PervClipsWebsite(BaseWebsite):
             })
         return videos
 
-    def add_next_button(self, content, current_url):
+    def _next_url(self, content):
         next_match = re.search(r'<a[^>]+class="[^"]*link next[^"]*"[^>]+href="([^"]+)"', content, re.IGNORECASE)
-        
-        if next_match:
-            next_url = next_match.group(1)
-            if not next_url.startswith('http'):
-                next_url = urllib.parse.urljoin(self.base_url, next_url)
-            
+        return urllib.parse.urljoin(self.base_url, next_match.group(1)) if next_match else None
+
+    def add_next_button(self, content, current_url):
+        next_url = self._next_url(content)
+        if next_url:
             page_num = "Next"
             p_match = re.search(r'/(\d+)/?$', next_url)
             if p_match:
@@ -344,7 +345,12 @@ class PervClipsWebsite(BaseWebsite):
                 
             self.add_dir(f'[COLOR blue]Next Page ({page_num}) >>>>[/COLOR]', next_url, 2, self.icons['default'], self.fanart)
 
-    def search(self, query):
+    def handle_search_entry(self, url, mode, name, action=None):
+        if action == CATALOG_SEARCH_MORE:
+            return resume_catalog_search(self, url)
+        return super().handle_search_entry(url, mode, name, action)
+
+    def search(self, query, catalog_url=None):
         if not query: return
         
         content_id = f"{self.name}_content_type"
@@ -357,7 +363,35 @@ class PervClipsWebsite(BaseWebsite):
         else:
             search_url = f"{self.base_url}/tube/shemale/search/?q={urllib.parse.quote_plus(query)}"
             
-        self.process_content(search_url)
+        with bypass():
+            content = None if catalog_url else self._request_page(search_url, timeout=6)
+            if content is None:
+                if not catalog_url:
+                    catalog_url, _ = self.get_start_url_and_label()
+
+                def read_page(url):
+                    page = self._request_page(url, timeout=6)
+                    return (self.extract_videos(page), self._next_url(page)) if page else ([], None)
+
+                videos, pages, next_url = search_catalog(
+                    query, catalog_url, read_page, lambda item: item['title'], base_url=self.base_url,
+                )
+
+        self.add_basic_dirs(search_url)
+        if content is not None:
+            videos = self.extract_videos(content)
+            self._add_videos(videos)
+            if videos:
+                self.add_next_button(content, search_url)
+            else:
+                self.notify_info('No videos found.')
+        elif pages:
+            self._add_videos(videos)
+            self.notify_info("{} matches in {} catalog pages".format(len(videos), pages))
+            add_catalog_continuation(self, query, next_url)
+        else:
+            self.notify_error("Could not load the PervClips catalog for search")
+        self.end_directory()
 
     def add_dir(self, name, url, mode, icon=None, fanart=None, context_menu=None, **kwargs):
         if context_menu is None: context_menu = []

@@ -47,6 +47,7 @@ def _bootstrap():
     module = importlib.util.module_from_spec(spec)
     sys.modules["kvat_core"] = module
     spec.loader.exec_module(module)
+    module.get_directory = lambda url: module.list_module_directory(url) or []
     return module
 
 

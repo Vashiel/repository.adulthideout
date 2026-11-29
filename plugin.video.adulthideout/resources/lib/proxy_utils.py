@@ -1061,33 +1061,34 @@ class _ProxyHandler(BaseHTTPRequestHandler):
                 use_chunked = False
                 xbmc.log(f"[AHProxy] Fast CDN response ({FAST_WAIT}s), normal streaming", xbmc.LOGDEBUG)
             else:
-                # CDN ist langsam. Wir committen JETZT zu chunked Headers damit
-                # libcurl's Timer nicht 20s leer läuft.
                 status = 206 if rng else 200
-                self.send_response(status)
-
-                # Standard-Header für Video-Streaming
-                self.send_header("Content-Type", "video/mp4")
-                self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Transfer-Encoding", "chunked")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Connection", "close")
-                if status == 206 and rng:
-                    total = getattr(self.upstream, 'total_size', None)
-                    m = re.match(r'bytes=(\d+)-(\d*)', rng)
-                    if m:
-                        start = int(m.group(1))
-                        end = int(m.group(2)) if m.group(2) else (total - 1 if total else start + 10 * 1024 * 1024)
-                        total_str = str(total) if total else "*"
-                        self.send_header("Content-Range", f"bytes {start}-{end}/{total_str}")
-                self.end_headers()
-                headers_committed = True
-                use_chunked = True
-
-                xbmc.log(
-                    f"[AHProxy] Slow CDN detected (>{FAST_WAIT}s), committed to chunked streaming with status {status}",
-                    xbmc.LOGINFO,
+                total = getattr(self.upstream, "total_size", None)
+                match = re.fullmatch(r"bytes=(\d+)-(\d*)", rng or "")
+                range_start = int(match.group(1)) if match else 0
+                range_end = int(match.group(2)) if match and match.group(2) else None
+                # The probed size can belong to a different redirect response. Wait for
+                # the current request if that size cannot describe the requested range.
+                wait_for_headers = match and total and (
+                    range_start >= total or (range_end is not None and range_end >= total)
                 )
+                if not wait_for_headers:
+                    self.send_response(status)
+                    self.send_header("Content-Type", "video/mp4")
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Transfer-Encoding", "chunked")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    if match:
+                        end = range_end if range_end is not None else (total - 1 if total else range_start + 10 * 1024 * 1024)
+                        self.send_header("Content-Range", f"bytes {range_start}-{end}/{total or '*'}")
+                    self.end_headers()
+                    headers_committed = True
+                    use_chunked = True
+
+                    xbmc.log(
+                        f"[AHProxy] Slow CDN detected (>{FAST_WAIT}s), committed to chunked streaming with status {status}",
+                        xbmc.LOGINFO,
+                    )
 
                 # --- Schritt 3: Keep-Alive-Chunks schicken bis CDN antwortet ---
                 PING_INTERVAL = 2.0
@@ -1095,13 +1096,8 @@ class _ProxyHandler(BaseHTTPRequestHandler):
                 waited = FAST_WAIT
                 pings_sent = 0
 
-                range_start = 0
-                if rng:
-                    m0 = re.match(r'bytes=(\d+)-', rng)
-                    if m0:
-                        range_start = int(m0.group(1))
-                allow_padding = (range_start != 0)
-                if not allow_padding:
+                allow_padding = use_chunked and range_start != 0
+                if use_chunked and not allow_padding:
                     xbmc.log("[AHProxy] Initial request (byte 0), keep-alive padding disabled to protect codec probing", xbmc.LOGDEBUG)
 
                 while waited < MAX_WAIT:
@@ -1138,7 +1134,10 @@ class _ProxyHandler(BaseHTTPRequestHandler):
                         f"[AHProxy] Upstream timeout after {MAX_WAIT}s",
                         xbmc.LOGERROR,
                     )
-                    self._write_chunked_terminator()
+                    if use_chunked:
+                        self._write_chunked_terminator()
+                    else:
+                        self.send_error(504, "Upstream byte-range request timed out")
                     if hasattr(self.upstream, "_close_active"):
                         try:
                             self.upstream._close_active()
@@ -1151,6 +1150,10 @@ class _ProxyHandler(BaseHTTPRequestHandler):
                 rsp = result_holder.get("response")
                 if rsp is None:
                     raise RuntimeError("Upstream thread returned no response after wait")
+                if not headers_committed:
+                    self._write_head_from_upstream(rsp)
+                    self.end_headers()
+                    headers_committed = True
 
                 xbmc.log(
                     f"[AHProxy] CDN responded after {waited:.0f}s and {pings_sent} keep-alive chunks",

@@ -26,6 +26,7 @@ except ImportError:
     from json_store import write_json_atomic
 
 _THREAD_LOCAL = threading.local()
+_DISABLED_SEARCH_SOURCES = frozenset(("cumlouder", "pervclips"))
 
 
 class SearchAbandoned(Exception):
@@ -617,7 +618,7 @@ class GlobalSearch:
         return self._matches_query_strictly
 
     def _display_results(self, query, results, search_mode="selected"):
-        displayed = list(results or [])
+        displayed = [item for item in (results or []) if item.get("source") not in _DISABLED_SEARCH_SOURCES]
 
         # Enforce exact word/token matching for query
         if query and not search_mode.startswith("filmography_titles"):
@@ -757,6 +758,8 @@ class GlobalSearch:
             if not filename.endswith(".py") or filename == "__init__.py":
                 continue
             name = filename[:-3]
+            if name in _DISABLED_SEARCH_SOURCES:
+                continue
             if hide_crazyshit and name == "crazyshit":
                 continue
             sources.append(name)

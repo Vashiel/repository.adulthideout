@@ -73,10 +73,7 @@ except Exception:
 REPORT_SCHEMA_VERSION = 2
 
 # External outages are reported separately and never sent into the repair loop.
-KNOWN_EXTERNAL_ISSUES = {
-    "myclassicp": "The website currently serves a managed Cloudflare challenge to Kodi.",
-    "vintageworldp": "The website currently serves a managed Cloudflare challenge to Kodi.",
-}
+KNOWN_EXTERNAL_ISSUES = {}
 
 ADDON = xbmcaddon.Addon(ADDON_ID)
 PROFILE_PATH = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
@@ -297,12 +294,12 @@ def list_module_directory(url):
             label = listitem.getLabel()
             thumb = listitem.getArt("thumb")
         except Exception:
-            pass
+            thumb = values.get("thumbnail", "")
         items.append({
             "file": "plugin://{}/?{}".format(TARGET_ADDON_ID, item_query) if item_query else str(url),
             "filetype": "directory" if isFolder else "file",
             "label": label or values.get("name", ""),
-            "thumbnail": thumb or values.get("thumbnail", ""),
+            "thumbnail": thumb,
         })
         return True
 
@@ -315,9 +312,12 @@ def list_module_directory(url):
 
 
 def get_directory(url):
-    items = list_module_directory(url)
-    if items is not None:
-        return items
+    # Kodi must launch the add-on normally so its routing and initialization run.
+    # Tactile has no Files.GetDirectory support.
+    if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower():
+        items = list_module_directory(url)
+        if items is not None:
+            return items
     params = {
         "directory": url,
         "media": "video",
@@ -377,7 +377,7 @@ def useful_child_folders(items):
 
 
 def thumbnail_from_item(item):
-    return str(item.get("thumbnail") or item.get("fanart") or "")
+    return str(item.get("thumbnail") or "")
 
 
 def unwrap_image_url(url):
@@ -427,6 +427,16 @@ def probe_thumbnail(url, timeout=3.0):
         prefix = bytes(data[:32]).lstrip().lower()
         if prefix.startswith((b"<html", b"<!doctype", b"<script")):
             return {"status": "failed", "error": "HTML returned instead of image data"}
+        raw = bytes(data[:32])
+        if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+            if (len(raw) < 20 or raw[12:16] not in (b"VP8 ", b"VP8L", b"VP8X")
+                    or (complete and len(data) < THUMB_READ_LIMIT and
+                        int.from_bytes(raw[4:8], "little") + 8 > len(data))):
+                return {"status": "failed", "error": "invalid or incomplete WebP response"}
+        if not (raw.startswith((b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF87a", b"GIF89a", b"BM"))
+                or (raw[:4] == b"RIFF" and raw[8:12] == b"WEBP")
+                or (raw[4:8] == b"ftyp" and any(b in raw for b in (b"avif", b"avis", b"heic", b"mif1")))):
+            return {"status": "failed", "error": "response is not a recognized image"}
         result = {"status": "loaded", "bytes_checked": len(data)}
         # Compare complete small images only; large images can share the same prefix.
         if complete and len(data) < THUMB_READ_LIMIT:
@@ -807,8 +817,8 @@ SITE_TIMEOUT = 90
 def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None, workers=None):
     """Tests sites in threads; a site still running after SITE_TIMEOUT is reported as TIMEOUT.
 
-    Returns (results in the order of `sites`, cancelled). Express checks go to the Core in one
-    batch first; only sites it did not answer are tested one by one. `collected`, if given,
+    Returns (results in the order of `sites`, cancelled). Quick checks use the actual module
+    listings, as the Core does not see the artwork supplied to Kodi. `collected`, if given,
     receives each result as soon as it is in, for progress files.
     """
     import concurrent.futures
@@ -820,11 +830,6 @@ def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, c
         if collected is not None:
             collected.append(result)
 
-    if mode == "quick" and len(sites) > 1:
-        for site, result in run_core_batch(sites, mode).items():
-            keep(site, result)
-        if progress_callback:
-            progress_callback(len(results), "")
     started = {}
 
     def test(site):
@@ -1306,12 +1311,16 @@ SINGLE_PAGE_START = {
 }
 
 
+# Sites whose search is switched off on purpose (the site blocks it behind Cloudflare).
+SEARCH_DISABLED = {"cumlouder", "pervclips"}
+
+
 def check_buttons(buttons, offered, video_count, site=None):
     present = {
         name for name, rule in _BUTTON_RULES
         if any(rule(str(label).lower(), mode) for label, mode, _ in buttons)
     }
-    expected = set(offered) | {"Search"}
+    expected = set(offered) | ({"Search"} if site not in SEARCH_DISABLED else set())
     if video_count and site not in SINGLE_PAGE_START:
         expected.add("Next")
     missing = [name for name, _ in _BUTTON_RULES if name in expected and name not in present]
@@ -1332,6 +1341,8 @@ def _thumb_source(url):
 
 def is_placeholder_thumb(source, icon=""):
     lowered = source.lower().replace("\\", "/")
+    if lowered.rsplit("/", 1)[-1] in ("defaultvideo.png", "defaultvideo.jpg", "defaultvideocover.png"):
+        return True
     if (icon and source == icon) or any(word in lowered for word in _PLACEHOLDER_WORDS):
         return True
     if lowered.startswith(("http://", "https://")):
@@ -1456,6 +1467,8 @@ def check_core_search(site, engine):
     with 0 results and Global Search never asks the module. Sites searched in Python pass.
     """
     entry = _CORE_SOURCES.get(site)
+    if site in SEARCH_DISABLED:
+        return make_check("PASS", "search switched off on purpose (the site blocks it behind Cloudflare)")
     if not entry or not engine.startswith("core"):
         return make_check("PASS", "searched in Python")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -1602,12 +1615,15 @@ def run_site_test(site, mode="smart"):
         result["finished_at"] = now_iso()
         return result
 
-    # 1. High-speed native Rust Core diagnostic
-    # In quick mode: return immediately
+    # Inspect the actual list items without spending time on playback in quick mode.
     if mode == "quick":
-        core_result = run_core_diagnostic(site, mode=mode)
-        if core_result is not None:
-            return core_result
+        listing = inspect_listing(site, verify_thumbnail=True, deep=True)
+        listing.pop("playback_urls", None)
+        result.update(status=listing["status"], listing=listing, finished_at=now_iso(),
+                      elapsed_seconds=round(time.time() - started, 2))
+        if listing.get("messages"):
+            result["error"] = "; ".join(listing["messages"])
+        return result
 
     # In smart/detail/full mode: fast-fail if Core detected DNS or domain failure
     core_fast = run_core_diagnostic(site, mode=mode, url=module_start_url(site) if mode != "full" else None)

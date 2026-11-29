@@ -170,6 +170,8 @@ class RetroStreamNetworkWebsite(BaseWebsite):
             self.logger.info("[%s] Fast direct GET %s with cookies=%s, UA=%s",
                              self.name, url, cookie_names, headers.get("User-Agent"))
             resp = self.session.get(url, headers=headers, timeout=5, allow_redirects=True)
+            if self.name in ("retroporngallery", "vintagehunterporn") and self.catalog_forbidden(resp):
+                return ""
             self.logger.info("[%s] Direct GET %s -> HTTP %s (ray=%s, mitigated=%s, len=%dB, preview=%.60s)",
                              self.name, url, resp.status_code, resp.headers.get("cf-ray"),
                              resp.headers.get("cf-mitigated"), len(resp.text), resp.text.strip().replace("\n", " "))

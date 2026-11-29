@@ -466,7 +466,16 @@ class BaseWebsite:
         )
         xbmc.executebuiltin("Container.Update({})".format(plugin_url))
 
+    def catalog_forbidden(self, response):
+        if response.status_code != 403:
+            return False
+        challenged = response.headers.get("cf-mitigated", "").lower() == "challenge"
+        self._catalog_error = ("Cloudflare blocked this request (HTTP 403)." if challenged else
+                               "Access denied by the website (HTTP 403).")
+        return True
+
     def notify_error(self, message):
+        message = self.__dict__.pop("_catalog_error", None) or message
         self.logger.warning(f"notify_error: {message}")
         active_channel = xbmcgui.Window(10000).getProperty("AdultHideout.SmartChannel")
         if active_channel:
