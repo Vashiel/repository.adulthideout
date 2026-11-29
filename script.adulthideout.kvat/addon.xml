@@ -9,7 +9,7 @@
         <provides>executable</provides>
     </extension>
     <extension point="xbmc.addon.metadata">
-        <news>v. 0.4.0 - 2026-11-30
+        <news>v. 0.4.0 - 2026-11-29
 - Opens website folders through Kodi's own add-on call, so results match the interface.
 - Repair list at the top of the report; failed websites are retested a few at a time.
 - Core search checked per website, with a Russian search word for Russian websites.

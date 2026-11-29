@@ -1,4 +1,4 @@
-v. 1.0.29 "Compass" - 2026-11-30
+v. 1.0.29 "Compass" - 2026-11-29
 - **Downloads Everywhere** (contributed by matt2005, PR #80): Download actions in Vault, Global Search and during playback; download resolvers for PussySpace, PornXP, WhereIsMyPorn, SpeedPorn, xxxtube and JustPorn; xvideos finds the stream on pages without a player URL; blocked and removed video pages are explained in download errors. Freshly queued downloads no longer trigger an immediate stream refresh.
 - **2 New Websites**: Terebon (Cyrillic titles romanized) and JAVPog.
 - **Next Page on 20 Websites**: Aki-H, AllPornStream, Area51, BDSMstreak, CrazyShit, EroASMR, Fapality, Hanime, hcBDSM, PandaMovies, Porn7, PornZog, SexTVx, Sexu, SxyPrn, TubeOrigin, TubeV, WatchPorn, xCafe and xOpenLoad (redesigned pager arrows, ?p=N and &page=N paging, load-more blocks, "Show more" links). Aki-H, BDSMstreak, CrazyShit, EroASMR, Fapality and SxyPrn start on their pageable newest list. JAVSubbed shows its menu on the sort start pages again.

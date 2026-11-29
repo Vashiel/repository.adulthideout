@@ -1511,6 +1511,9 @@ def check_core(before, after, engine):
     via_core = after.get("core", 0) - before.get("core", 0)
     fallback = after.get("fallback", 0) - before.get("fallback", 0)
     detail = "pages: {} via core, {} via python fallback; search: {}".format(via_core, fallback, engine)
+    if not via_core and not fallback:
+        # Kodi's own add-on call fetches the pages in another process, where these counters do not reach.
+        return make_check("SKIPPED", "pages fetched through Kodi's add-on call, not counted here; search: {}".format(engine))
     if via_core and not fallback:
         return make_check("PASS", detail)
     return make_check("WARNING", detail)

@@ -1,11 +1,11 @@
 {
     "addon_id": "plugin.video.adulthideout",
-    "generated_utc": "2026-11-29T18:01:26Z",
+    "generated_utc": "2026-11-29T18:16:53Z",
     "hash_algorithm": "sha256",
     "hashes": {
         "LICENSE.txt": "fc6e2e8c4b76f7ee65e8f6153e44d8a197ac992767582fd9cd01d393a38298cc",
-        "addon.xml": "b900dad8d509fba823c9c925b465675b1a951d5afc6f15883d8bfd859e7069c5",
-        "changelog.txt": "16135fb6905b5a8bfebea4f9b8a5090a389031192952a2df96069800868e2e36",
+        "addon.xml": "4bee4ee2a5dff9b917166e69dc7662058b9242608a562107dfc9e3c097b05b3e",
+        "changelog.txt": "783dcb75d875172f0da17b0472a204ba74ecc3be6a2d669d368e7a618d14d981",
         "default.py": "b20d737a42eb6e65068565183007d68e664fcd111863c6fc0fd7424fba881dc0",
         "resources/backup_restore.py": "502e0d14c85c1966d458fa31f4acda2c82b499c1a40eb1fed685ab556ae5f5b7",
         "resources/clear_cache.py": "d5e3fa53d14df8144d0e500d12a102da775c46f60fb342e8c63f26e132310443",

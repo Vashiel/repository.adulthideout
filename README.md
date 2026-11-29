@@ -28,7 +28,7 @@ To mark the end of the anniversary year, AdultHideout gets a new fanart: the Adu
 
 ## Current Release: AdultHideout 1.0.29 "Compass"
 
-**Released November 30, 2026**
+**Released November 29, 2026**
 
 Compass is a repair release. AdultHideout Diagnostics now checks every website the way Kodi opens it, and everything it reported was worked through: Next buttons on 20 websites, thumbnails, playback, English pages and search. On top of that come downloads from Vault, Global Search and the player, and two new websites.
 
