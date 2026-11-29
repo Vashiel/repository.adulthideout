@@ -1,15 +1,22 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="script.adulthideout.kvat" name="AdultHideout Diagnostics" version="0.3.0" provider-name="Vashiel">
+<addon id="script.adulthideout.kvat" name="AdultHideout Diagnostics" version="0.4.0" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
-        <import addon="plugin.video.adulthideout" version="1.0.28"/>
+        <import addon="plugin.video.adulthideout" version="1.0.29"/>
         <import addon="script.module.requests" version="2.25.1"/>
     </requires>
     <extension point="xbmc.python.script" library="default.py">
         <provides>executable</provides>
     </extension>
     <extension point="xbmc.addon.metadata">
-        <news>v. 0.3.0 - 2026-11-18
+        <news>v. 0.4.0 - 2026-11-30
+- Opens website folders through Kodi's own add-on call, so results match the interface.
+- Repair list at the top of the report; failed websites are retested a few at a time.
+- Core search checked per website, with a Russian search word for Russian websites.
+- Up to nine thumbnails sampled across the list; WebP accepted.
+- Native-language websites, start pages without paging and switched-off searches are no longer errors.
+
+v. 0.3.0 - 2026-11-18
 - Site checklist: domain, English start page, buttons, videos, thumbnails, 5th video playback and Core use.
 - Works in every player, checks 16 websites at once.
 - Stream probes keep CDN cookies; blocked probes on listing sites only warn.

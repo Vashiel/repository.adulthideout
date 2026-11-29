@@ -26,55 +26,40 @@ To mark the end of the anniversary year, AdultHideout gets a new fanart: the Adu
 
 ---
 
-## Current Release: AdultHideout 1.0.28 "Lighthouse"
+## Current Release: AdultHideout 1.0.29 "Compass"
 
-**Released November 18, 2026**
+**Released November 30, 2026**
 
-Lighthouse brings 14 new websites, length and quality filters for Global Search, a renewed AdultHideout Core 1.0.3 that searches 281 sources natively, page fetches through the Core and a diagnostics checklist that tested every single website and led to repairs on 21 of them.
+Compass is a repair release. AdultHideout Diagnostics now checks every website the way Kodi opens it, and everything it reported was worked through: Next buttons on 20 websites, thumbnails, playback, English pages and search. On top of that come downloads from Vault, Global Search and the player, and two new websites.
 
-### 14 New Websites
+### Downloads Everywhere
 
-Anybunny, CamHub, CamWhoresBay, Erogarga, Extreme.Adult, FullTaboo, Incesto69, PervTube, PlayVids, TabooDude, TabooJizz, TabooTube, WatchPornX and WildKittys.
+Contributed by [@matt2005](https://github.com/matt2005): a download action in Vault, Global Search and the running video, new download resolvers for PussySpace, PornXP, WhereIsMyPorn, SpeedPorn, xxxtube and JustPorn, xvideos downloads on pages without a player URL, and clear messages when a video page is blocked or removed.
 
-### Global Search
+### 2 New Websites
 
-- **Length & Quality Filters:** Two new entries in the Global Search menu. Length: any, 10+, 20+, 40+ minutes or full movie. Quality: any, 720p and better, 1080p and better, 4K only.
-- **Filters at the Source:** eporner, SpankBang, XNXX, xHamster and TubePornClassic filter on their own side, so every page holds only matching videos; the Core drops videos that are too short while it parses.
-- **Word Matching:** Multi-word queries match by words in any order ("asmr hospital" finds "Hospital ASMR ...").
-- **One Pass, Every Source:** All 300+ websites are queried by AdultHideout Core in a single concurrent request, with the website modules taking over wherever a site needs its dedicated logic.
-- **Cleaner Results:** Ads, redirect links, category, tag and listing pages are filtered out automatically.
+Terebon and JAVPog.
 
-### AdultHideout Core 1.0.3
+### Navigation & Playback
 
-- **Site Profiles:** The Core runs AdultHideout's own search patterns for 57 more websites, so 281 sources now search natively, with at least 90% of the results of the dedicated module and about three times faster per site.
-- **Failure Reasons:** The Core reports why a website failed (offline, not found, rate limited, Cloudflare), and Global Search skips retries that cannot succeed.
-- **Honest Challenge Status:** An unsolved Cloudflare challenge is reported as an error instead of a success.
-- **Page Fetches through the Core:** Website pages, including modules built on urllib, are fetched through the Core, while video, HLS and thumbnail transfers stay direct.
-- **Local HLS & MP4 Stream Relay:** Adaptive HLS playlists auto-select 1080p variants, and HTTP 206 byte-range seeking keeps MP4 playback smooth.
-- **Embedded QuickJS Runtime:** Packed player scripts and signed stream tickets are evaluated in milliseconds.
-- **On-Demand Platform Binary Delivery:** The Core Service detects the device and downloads only the matching binary, replacing older Core versions automatically on the next start:
-  - **Windows**: 64-bit Desktop (`windows-x86_64`)
-  - **macOS**: Apple Silicon (`darwin-arm64`) & Intel (`darwin-x86_64`)
-  - **Android / Google TV / Fire TV**: 64-bit (`android-arm64-v8a`) & 32-bit (`android-armeabi-v7a`)
-  - **Linux / LibreELEC / CoreELEC / Raspberry Pi**: `linux-x86_64`, `linux-aarch64` & `linux-armv7`
+- **Next Page on 20 websites** again, among them Fapality, Hanime, PornZog, SxyPrn, TubeV and xCafe. Websites whose front page cannot be paged start on their newest list.
+- **English pages** on Analdin, IkiSoda, JustPorn and TubePornClassic, which had switched German visitors to German.
+- **Playback repaired** on CamgirlFap, FapNFuck, FetishPapa, Fuqster, GoPerv, hcBDSM, HDPorn92, LatestPornVideo, PornEZ, PussySpace, ThotHub, W1mp, WhoresHub and YesPornPleaseXXX.
+- **Members-only videos** are left out of listings, as they never play for guests.
+- **Cloudflare on video servers:** Kodi's Python now connects like a browser, so video CDNs no longer turn it away.
 
-### Playback & Stability
+### Websites
 
-- **No More Stalls:** A failed resolve ends cleanly, and playlists no longer press Next while a video is still resolving.
-- **Leaner Data:** Global Search results are stored per search instead of in the shared state file.
-- **Official Source Check:** Warns again when AdultHideout was installed from an unofficial source.
+- **Repaired:** ArchiveBate, Beeg, Bingato, CamHub, eBalka26, FreeOnesTube, Porneec, RuPorno and YourDailyPornVideos, plus thumbnails on ten websites.
+- **Cloudflare blocks are named** instead of showing an empty list.
+- **Search switched off** on CumLouder and PervClips, whose search pages sit behind a Cloudflare challenge; their videos still list and play.
+- **Shown again:** MyClassicP and VintageWorldP. **Removed:** PornOne and XXThots (both sites are down).
 
-### Diagnostics 0.3.0
+### Diagnostics 0.4.0
 
-Every website is checked for a reachable domain, an English start page, its buttons, listed videos, real thumbnails, a playable 5th video and Core use, 16 websites at a time.
+Diagnostics opens every website the way Kodi does, puts the websites that need repair at the top of its report, retests failed ones, checks the Core search per website and samples up to nine thumbnails. Websites in their own language and start pages without paging by design are no longer reported as errors.
 
-### Website Repairs & Cleanup
-
-- **Repaired:** 3Movs, Balbums, BornToBeFuck, Fuqster, HentaiMama, HQPorner, JavHDPorn, JustFullPorn, LetMeJerk, PornAVHD, PornDoe, Pornhub, SexTB, Taxi69, Upornia, VintagePornFun, WOW.xxx, XHamster, XNXX, XTapes and YouJizz, plus the LuLuStream resolver.
-- **Removed:** PornRabbit (the tube is closed) and SaintPorn (the domain redirects to a paywall).
-- **Hidden by default:** MyClassicP and VintageWorldP now put an interactive Cloudflare challenge in front of every page; they can be shown again under Settings > Website options > Manage hidden websites.
-
-Full notes: [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
+Full notes: [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
 
 ---
 
@@ -136,7 +121,7 @@ The official **[AdultHideout Wiki](https://github.com/Vashiel/repository.adulthi
 - **Issues:** [Bug reports and feature requests](https://github.com/Vashiel/repository.adulthideout/issues)
 - **Discussions:** [Announcements and community discussion](https://github.com/Vashiel/repository.adulthideout/discussions)
 - **Changelog:** [Complete release history](plugin.video.adulthideout/changelog.txt)
-- **Release notes:** [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md) · [Prism 1.0.25](docs/releases/1.0.25-prism.md)
+- **Release notes:** [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
 
 ## Disclaimer
 

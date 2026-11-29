@@ -2,20 +2,20 @@
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>AdultHideout Kodi Addon Repository</title>
   <link href="https://vashiel.github.io/repository.adulthideout/"/>
-  <updated>2026-11-18T18:00:00Z</updated>
+  <updated>2026-11-30T18:00:00Z</updated>
   <id>https://vashiel.github.io/repository.adulthideout/</id>
+  <entry>
+    <title>AdultHideout 1.0.29 Compass</title>
+    <link href="https://vashiel.github.io/repository.adulthideout/"/>
+    <id>https://vashiel.github.io/repository.adulthideout/#1.0.29</id>
+    <updated>2026-11-30T18:00:00Z</updated>
+    <summary>Compass is a repair release: Diagnostics checks every website the way Kodi opens it, Next Page works again on 20 websites, playback is repaired on 14 and listings, search and thumbnails on 18 more. It adds downloads from Vault, Global Search and the player, contributed by matt2005, and the new websites Terebon and JAVPog.</summary>
+  </entry>
   <entry>
     <title>AdultHideout 1.0.28 Lighthouse</title>
     <link href="https://vashiel.github.io/repository.adulthideout/"/>
     <id>https://vashiel.github.io/repository.adulthideout/#1.0.28</id>
     <updated>2026-11-18T18:00:00Z</updated>
     <summary>Lighthouse closes the 10th anniversary year with a new fanart and adds 14 websites, length and quality filters for Global Search, AdultHideout Core 1.0.3 with 281 natively searched sources, page fetches through the Core, more stable playback, a diagnostics checklist for every website and repairs on 21 websites.</summary>
-  </entry>
-  <entry>
-    <title>AdultHideout 1.0.27 Quicksilver</title>
-    <link href="https://vashiel.github.io/repository.adulthideout/"/>
-    <id>https://vashiel.github.io/repository.adulthideout/#1.0.27</id>
-    <updated>2026-11-09T18:00:00Z</updated>
-    <summary>Quicksilver runs Global Search and Mega Shuffle natively in AdultHideout Core: all 300+ sources in a single concurrent pass, 20% more results in 25% less time, cleaner results, a streamlined network layer, a fresh Core for all seven platforms and 27 refreshed websites.</summary>
   </entry>
 </feed>
