@@ -1,11 +1,11 @@
 {
-    "version": "1.0.3",
+    "version": "1.0.4",
     "platforms": {
         "android-armeabi-v7a": [
             {
                 "name": "libadulthideout_core.so",
-                "size": 3683516,
-                "sha256": "95a56916d0069ccbc060924cf35d4dac91f15c3d368274ee201e057add3fea8d"
+                "size": 3960276,
+                "sha256": "77c59d491ed558c9f856356ea1c379be7ef4b2e8b6c764e4dfdc68a10177f830"
             }
         ],
         "windows-x86_64": [
@@ -52,8 +52,8 @@
         "android-arm64-v8a": [
             {
                 "name": "libadulthideout_core.so",
-                "size": 5055472,
-                "sha256": "da6b7a9c8d698a88ccc09d8bd03ff925c993c0f4e6b9e2e012d0985a356f37b6"
+                "size": 5264352,
+                "sha256": "d88c98ba5e3d2d24ce0bf8410e0758b70d867c5064328b739f8628682fbf74fe"
             }
         ],
         "darwin-x86_64": [
