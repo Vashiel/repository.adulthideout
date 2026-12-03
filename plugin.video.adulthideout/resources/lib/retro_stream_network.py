@@ -16,6 +16,7 @@ import xbmcvfs
 
 from resources.lib.base_website import BaseWebsite
 
+CORE_ENDPOINT = "http://127.0.0.1:8191/v1"
 
 class RetroStreamNetworkWebsite(BaseWebsite):
     label = "Retro Stream"
@@ -133,7 +134,7 @@ class RetroStreamNetworkWebsite(BaseWebsite):
                 if age < ttl:
                     with open(cache_file, "r", encoding="utf-8") as f:
                         data = f.read()
-                    if data and "Just a moment" not in data:
+                    if data and "Just a moment" not in data and not self._has_cloudflare_challenge_html(data):
                         self.logger.info("[%s] Serving cached page for %s (age=%.1fs, len=%d)", self.name, url, age, len(data))
                         return data
             except Exception as exc:
@@ -152,63 +153,160 @@ class RetroStreamNetworkWebsite(BaseWebsite):
             except Exception as exc:
                 self.logger.debug("[%s] Cache write error: %s", self.name, exc)
 
+    # --- Transport: the Core answers first, the solver runs on a confirmed challenge.
+    # --- Ported from the wowxxx module (resources/websites/wowxxx.py:118-201).
+
+    @staticmethod
+    def _usable_html(body):
+        """A page still showing the Cloudflare interstitial is not a page."""
+        return bool(isinstance(body, str) and body.strip() and not re.search(
+            r"(?:^\s*|<title[^>]*>\s*)just a moment\b|(?:window\.)?_cf_chl_opt\s*=",
+            body[:32768], re.IGNORECASE,
+        ))
+
+    @staticmethod
+    def _root_domain(url):
+        host = urllib.parse.urlsplit(url or "").hostname or ""
+        parts = host.split(".")
+        return "." + ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+    def _core_solution(self, url, timeout):
+        """One request.get against service.adulthideout.core; None means "use the plain path"."""
+        budget = max(3.0, min(float(timeout), 30.0))
+        try:
+            resp = requests.post(
+                CORE_ENDPOINT,
+                json={"cmd": "request.get", "url": url, "maxTimeout": int(budget * 1000)},
+                timeout=budget + 2.0,
+                proxies={"http": None, "https": None},
+            )
+            if resp.status_code != 200:
+                # The Core answers HTTP 500 with {"message": ...} when it could not solve a page.
+                message = ""
+                try:
+                    payload = resp.json() or {}
+                    message = str(payload.get("message") or "").strip()
+                except Exception:
+                    pass
+                self.logger.warning("[%s] Core answered HTTP %s for %s%s", self.name,
+                                    resp.status_code, url, " (%s)" % message if message else "")
+                return None
+            solution = (resp.json() or {}).get("solution") or {}
+            return solution if isinstance(solution, dict) else None
+        except Exception as exc:
+            self.logger.info("[%s] Core solver call failed for %s: %s", self.name, url, exc)
+            return None
+
+    def _accept_solution(self, url, solution, cache_ttl=1800):
+        """Take cookies and user agent from one solution; they are only valid together."""
+        status = int(solution.get("status") or 0)
+        body = solution.get("response") or ""
+        if status not in (200, 206) or not self._usable_html(body):
+            self.logger.warning("[%s] Core solution unusable for %s (status=%s, len=%s)",
+                                self.name, url, status, len(body))
+            return ""
+        cookies_list = [
+            cookie for cookie in (solution.get("cookies") or [])
+            if isinstance(cookie, dict) and all(
+                isinstance(cookie.get(key), str) and cookie[key] for key in ("name", "value")
+            )
+        ]
+        domain = self._root_domain(url)
+        ua = solution.get("userAgent") or ""
+        self.session.cookies.clear()
+        for cookie in cookies_list:
+            self.session.cookies.set(cookie["name"], cookie["value"], domain=domain)
+        if ua:
+            self.headers["User-Agent"] = ua
+        self._save_cached_cookies(cookies_list, domain, ua or self.headers.get("User-Agent", ""))
+        if cache_ttl > 0:
+            self._save_cached_page(url, body)
+        return body
+
+    def _persist_session_clearance(self, url):
+        """The Core stores its own cookies in the session; keep a clearance for the next run."""
+        cookies = [
+            {"name": cookie.name, "value": cookie.value}
+            for cookie in self.session.cookies
+            if getattr(cookie, "name", "") and getattr(cookie, "value", "")
+        ]
+        if not any(cookie["name"] in ("cf_clearance", "__cf_bm", "cf_chl_2") for cookie in cookies):
+            return
+        self._save_cached_cookies(cookies, self._root_domain(url), self.headers.get("User-Agent", ""))
+
     def make_request(self, url, referer=None, cache_ttl=1800):
-        # 0. Check fast page cache (instant 0.001s response when stopping video / going back)
+        self.__dict__.pop("_catalog_error", None)
+        # 0. Fast page cache (instant answer when stopping a video / going back)
         if cache_ttl > 0:
             cached_page = self._get_cached_page(url, ttl=cache_ttl)
             if cached_page:
                 return cached_page
 
+        background = getattr(self, "adult_hideout_background_harvest", False)
+        # A background harvest must not hold the search queue; an interactive call may wait.
+        deadline = time.monotonic() + (8 if background else 30)
         self._load_cached_cookies()
         headers = dict(self.headers)
         if referer:
             headers["Referer"] = referer
 
-        # 1. Fast direct path with cached cookies
+        # 1. Direct GET. No core_bypass(): core_transport.install() already routes page
+        #    GETs through the Core first (default.py:25); the plain request is its fallback.
+        direct_resp = None
         try:
             cookie_names = [c.name for c in self.session.cookies]
-            self.logger.info("[%s] Fast direct GET %s with cookies=%s, UA=%s",
+            self.logger.info("[%s] Direct GET %s with cookies=%s, UA=%s",
                              self.name, url, cookie_names, headers.get("User-Agent"))
-            resp = self.session.get(url, headers=headers, timeout=5, allow_redirects=True)
-            if self.name in ("retroporngallery", "vintagehunterporn") and self.catalog_forbidden(resp):
-                return ""
-            self.logger.info("[%s] Direct GET %s -> HTTP %s (ray=%s, mitigated=%s, len=%dB, preview=%.60s)",
-                             self.name, url, resp.status_code, resp.headers.get("cf-ray"),
-                             resp.headers.get("cf-mitigated"), len(resp.text), resp.text.strip().replace("\n", " "))
-            if resp.status_code == 200 and "Just a moment" not in resp.text:
-                if cache_ttl > 0:
-                    self._save_cached_page(url, resp.text)
-                return resp.text
-            self.logger.warning("%s returned HTTP %s (mitigated=%s), trying PhantomFlare fallback",
-                                url, resp.status_code, resp.headers.get("cf-mitigated"))
+            remaining = max(2.0, deadline - time.monotonic())
+            timeout = min(6.0 if background else 10.0, remaining)
+            direct_resp = self.session.get(url, headers=headers, timeout=timeout, allow_redirects=True)
         except Exception as exc:
-            self.logger.warning("Request failed for %s: %s, trying PhantomFlare fallback", url, exc)
+            self.logger.warning("[%s] Request failed for %s: %s", self.name, url, exc)
 
-        # 2. Solver fallback (fast timeout for background search, 120s for interactive TV hardware)
-        from resources.lib.resilient_http import fetch_text_with_solution
-        req_timeout = 4 if getattr(self, "adult_hideout_background_harvest", False) else 120
-        sol = fetch_text_with_solution(url, headers=headers, logger=self.logger, timeout=req_timeout)
-        if sol and sol.get("response") and "Just a moment" not in sol.get("response", ""):
-            parsed_host = urllib.parse.urlsplit(url).hostname or ""
-            parts = parsed_host.split(".")
-            root_domain = "." + ".".join(parts[-2:]) if len(parts) >= 2 else parsed_host
-            cookies_list = sol.get("cookies", [])
-            self.session.cookies.clear()
-            for c in cookies_list:
-                self.session.cookies.set(c["name"], c["value"], domain=root_domain)
-            ua = sol.get("userAgent")
-            if ua:
-                self.headers["User-Agent"] = ua
-            self._save_cached_cookies(cookies_list, root_domain, ua or self.headers.get("User-Agent", ""))
-            body = sol["response"]
-            if cache_ttl > 0:
-                self._save_cached_page(url, body)
-            return body
+        if direct_resp is not None:
+            resp_headers = getattr(direct_resp, "headers", None) or {}
+            resp_text = getattr(direct_resp, "text", "") or ""
+            mitigated = self._cf_mitigated_value(direct_resp)
+            self.logger.info("[%s] Direct GET %s -> HTTP %s (ray=%s, mitigated=%s, len=%dB, preview=%.60s)",
+                             self.name, url, direct_resp.status_code, resp_headers.get("cf-ray"),
+                             mitigated or None, len(resp_text), resp_text.strip().replace("\n", " "))
+            # A 200 alone does not prove a page: Cloudflare answers a challenge with 200 and
+            # marks it only in the cf-mitigated header. Same test as before the transfer.
+            challenged = self.catalog_forbidden(direct_resp, confirmed_challenge_only=True)
+            if direct_resp.status_code == 200 and self._usable_html(resp_text) and not challenged:
+                self._persist_session_clearance(url)
+                if cache_ttl > 0:
+                    self._save_cached_page(url, resp_text)
+                return resp_text
+            # A confirmed challenge is no longer a reason to stop: the solver runs exactly
+            # here (wowxxx.py:137-138 then :150-191). The distinction only stays in the message.
+            self.logger.warning("[%s] Direct GET unusable for %s (HTTP %s, mitigated=%s); asking the solver",
+                                self.name, url, direct_resp.status_code, mitigated or None)
+
+        # 2. Solver fallback (FlareSolverr-compatible API on 127.0.0.1:8191), bounded by the deadline.
+        for attempt in range(1 if background else 2):
+            budget = deadline - time.monotonic()
+            if budget <= 3:
+                break
+            solution = self._core_solution(url, budget - 1.0)
+            if solution is None:
+                break
+            body = self._accept_solution(url, solution, cache_ttl)
+            if body:
+                return body
+            if int(solution.get("status") or 0) not in (403, 503):
+                break
+
+        if direct_resp is not None:
+            self.catalog_forbidden(direct_resp)
+        self.logger.error("[%s] Could not load %s", self.name, url)
         return ""
+
 
     @staticmethod
     def _clean(value):
-        value = re.sub(r"<[^>]+>", " ", value or "")
+        value = (value or "").replace("&039;", "'")
+        value = re.sub(r"<[^>]+>", " ", value)
         return re.sub(r"\s+", " ", html.unescape(value)).strip()
 
     def _thumb(self, thumb):
@@ -290,6 +388,52 @@ class RetroStreamNetworkWebsite(BaseWebsite):
             label = "{} [COLOR lime]({})[/COLOR]".format(title, duration) if duration else title
             videos.append({"label": label, "url": decoded_url, "thumb": thumb, "info": info})
             seen.add(decoded_url)
+
+        if not videos:
+            watch_anchors = list(re.finditer(
+                r'<a\b[^>]*href=["\']([^"\']*?/\?watch=[^"\']+)["\'][^>]*>',
+                content or "",
+                re.IGNORECASE,
+            ))
+            for index, match in enumerate(watch_anchors):
+                video_url = self._absolute(match.group(1))
+                if not video_url or video_url in seen:
+                    continue
+                left = max(0, match.start() - 260)
+                right = watch_anchors[index + 1].start() if index + 1 < len(watch_anchors) else match.start() + 1400
+                right = min(right, match.start() + 1400)
+                block = content[left:right]
+                local_anchor = match.start() - left
+
+                image = re.search(r'<img\b[^>]+data-src=["\']([^"\']+)', block[local_anchor:], re.IGNORECASE)
+                if not image:
+                    image = re.search(r'<img\b[^>]+src=["\']([^"\']+)', block[local_anchor:], re.IGNORECASE)
+                raw_thumb = image.group(1) if image else ""
+                if raw_thumb.startswith("data:image/"):
+                    raw_thumb = ""
+                thumb = self._thumb(self._absolute(raw_thumb)) if raw_thumb else self.icon
+
+                title = ""
+                for pattern in (
+                    r'class=["\']?(?:dio|ebs|bqh|wrap)["\']?[^>]*>(.*?)</(?:div|span)>',
+                    r'</a>\s*<div\b[^>]*>\s*<div\b[^>]*>(.*?)</div>',
+                    r'<img\b[^>]+(?:alt|title)=["\']([^"\']+)',
+                ):
+                    title_match = re.search(pattern, block[local_anchor:], re.IGNORECASE | re.DOTALL)
+                    if title_match:
+                        title = self._clean(title_match.group(1))
+                        if title:
+                            break
+                if not title:
+                    continue
+
+                duration = self._nearest_duration(block, local_anchor)
+                info = {"title": title, "plot": title}
+                if duration:
+                    info["duration"] = self.convert_duration(duration)
+                label = "{} [COLOR lime]({})[/COLOR]".format(title, duration) if duration else title
+                videos.append({"label": label, "url": video_url, "thumb": thumb, "info": info})
+                seen.add(video_url)
         return videos
 
     def _add_navigation(self):
@@ -299,6 +443,9 @@ class RetroStreamNetworkWebsite(BaseWebsite):
 
     def _process_categories(self):
         content = self.make_request(self.base_url)
+        if not content:
+            self.notify_error("Could not load categories")
+            return self.end_directory("videos")
         seen = set()
         ignored = {
             "home", "categories", "live sex", "privacy", "terms", "contact", "support",
@@ -335,7 +482,7 @@ class RetroStreamNetworkWebsite(BaseWebsite):
             self.notify_error("Could not load website")
             return self.end_directory("videos")
 
-        is_search = self.search_param in query
+        is_search = any(v.strip() for v in query.get(self.search_param, []))
         if not is_search and page == 1:
             self._add_navigation()
 

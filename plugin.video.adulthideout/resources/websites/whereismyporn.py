@@ -132,13 +132,14 @@ class WhereIsMyPornWebsite(BaseWebsite):
         if not hosts:
             return None, None, "No playable hoster found."
 
-        for host_url in hosts:
-            try:
-                stream_url, headers = resolver.resolve(host_url, referer=url, headers=self.headers.copy())
-                if stream_url:
-                    return stream_url, headers, None
-            except Exception as exc:
-                self.logger.warning("Hoster resolve failed for %s: %s", host_url, exc)
+        stream_url, headers, _ = resolver.resolve_first_working(
+            hosts,
+            referer=url,
+            headers=self.headers.copy(),
+            addon=self.addon,
+        )
+        if stream_url:
+            return stream_url, headers or {}, None
 
         return None, None, "No working stream found."
 

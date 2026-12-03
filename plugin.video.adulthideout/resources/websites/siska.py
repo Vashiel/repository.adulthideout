@@ -59,12 +59,95 @@ class SiskaWebsite(XopenloadWebsite):
 
     def _extract_host_links(self, page_html):
         links = []
-        for target in re.findall(r'<iframe[^>]+src=["\']([^"\']+)', page_html, re.IGNORECASE):
+        for target in re.findall(r'<iframe[^>]+src=["\']([^"\']+)', page_html or "", re.IGNORECASE):
             target = html.unescape(target)
-            if resolver.resolver_entry_for_url(target):
+            if target.startswith("//"):
+                target = "https:" + target
+            if resolver.resolver_entry_for_embed(target) and target not in links:
                 links.append(target)
-        links.sort(key=lambda value: resolver.resolver_sort_key_for_url(value, self.addon))
+        return resolver.sort_urls_by_resolver_preference(links, self.addon)
+
+    def _extract_ajax_player_links(self, page_html, page_url):
+        api_match = re.search(r"api\s*:\s*['\"]([^'\"]+)['\"]", page_html or "")
+        nonce_match = re.search(r"nonce\s*:\s*['\"]([^'\"]+)['\"]", page_html or "")
+        post_match = re.search(r'data-post-id=["\'](\d+)["\']', page_html or "")
+        if not api_match or not nonce_match or not post_match:
+            return []
+
+        players = []
+        for p in re.findall(r'data-player=["\']([^"\']+)["\']', page_html or "", re.I):
+            if p not in players:
+                players.append(p)
+        if not players:
+            players = ["player1", "player2"]
+
+        api_url = urllib.parse.urljoin(page_url, api_match.group(1))
+        nonce = nonce_match.group(1)
+        post_id = int(post_match.group(1))
+        links = []
+        for player in players:
+            try:
+                resp = self.session.post(
+                    api_url,
+                    headers={
+                        "User-Agent": self.ua,
+                        "Referer": page_url,
+                        "Origin": self.base_url,
+                        "Content-Type": "application/json",
+                        "X-Stream-Nonce": nonce,
+                    },
+                    json={"postId": post_id, "player": player},
+                    timeout=15,
+                )
+                if resp.status_code != 200:
+                    continue
+                data = resp.json() or {}
+            except Exception:
+                continue
+            if data.get("nextNonce"):
+                nonce = data["nextNonce"]
+            embed_url = html.unescape(str(data.get("url") or "").strip())
+            if embed_url.startswith("//"):
+                embed_url = "https:" + embed_url
+            if embed_url.startswith("http") and resolver.resolver_entry_for_embed(embed_url) and embed_url not in links:
+                links.append(embed_url)
         return links
+
+    def resolve_recording_stream(self, url):
+        from resources.lib.resolvers import local_hls_proxy
+
+        with local_hls_proxy.core_bypass():
+            page_html = self._make_request(url)
+            if not page_html:
+                return None
+            host_links = self._extract_ajax_player_links(page_html, url)
+            for link in self._extract_host_links(page_html):
+                if link not in host_links:
+                    host_links.append(link)
+
+        if not host_links:
+            return None
+
+        host_links = resolver.sort_urls_by_resolver_preference(
+            host_links, addon=self.addon, site_priority=self.HOST_PRIORITY
+        )
+        for i, link in enumerate(host_links):
+            link = re.sub(r"(doodstream\.\w+)/d/", r"\1/e/", link)
+            link = re.sub(r"(streamtape\.\w+)/v/", r"\1/e/", link)
+            link = re.sub(r"(mixdrop\.\w+)/f/", r"\1/e/", link)
+            host_links[i] = link
+
+        stream_url, headers, _ = resolver.resolve_first_working(
+            host_links,
+            referer=url,
+            headers={"User-Agent": self.ua, "Referer": url},
+            addon=self.addon,
+            site_priority=self.HOST_PRIORITY,
+        )
+        if stream_url:
+            ext = "m3u8" if ".m3u8" in stream_url.lower() else "mp4"
+            return {"url": stream_url, "headers": headers or {}, "extension": ext}
+        return None
 
     def search(self, query):
         if query:

@@ -140,6 +140,11 @@ class PornDoe(BaseWebsite):
         except Exception as e:
             self.logger.error(f"PornDoe: UTM preflight failed: {e}")
 
+    @staticmethod
+    def _is_challenge_html(text):
+        body = text or ""
+        return "Just a moment" in body or "_cf_chl_opt" in body
+
     def make_request(self, url, headers=None, return_headers=False):
         scraper = self.scraper  # reuse persistent session so cookies persist between calls
         default_headers = {'User-Agent': 'Mozilla/5.0'}
@@ -149,12 +154,19 @@ class PornDoe(BaseWebsite):
         if os.name == 'nt':
             curl_text = self._make_curl_request(url, default_headers)
             if curl_text:
+                if self._is_challenge_html(curl_text):
+                    self._catalog_error = "Cloudflare blocked this request (HTTP 403)."
+                    return (None, None) if return_headers else None
                 if return_headers:
                     return curl_text, {}
                 return curl_text
         
         try:
             response = scraper.get(url, headers=default_headers, timeout=15)
+            if self.catalog_forbidden(response) or self._is_challenge_html(response.text):
+                if not getattr(self, '_catalog_error', None):
+                    self._catalog_error = "Cloudflare blocked this request (HTTP 403)."
+                return (None, None) if return_headers else None
             if response.status_code == 200:
                 if return_headers:
                     return response.text, response.headers
@@ -255,6 +267,52 @@ class PornDoe(BaseWebsite):
             
         return f"{self.base_url}{content_path}/search?q={quote_plus(query)}"
 
+    def _search_via_complete_api(self, query):
+        import urllib.parse
+        try:
+            saved_content = self.addon.getSetting(f"{self.name}_content_type")
+            content_idx = int(saved_content) if saved_content else 0
+            content_label = self.content_options[content_idx]
+        except Exception:
+            content_label = "Straight"
+        genre = {"Straight": "str", "Gay": "gay", "Trans": "m2f"}.get(content_label, "str")
+
+        stop_words = {"with", "from", "then", "that", "this", "into", "your", "when", "what", "they", "have"}
+        words = []
+        for w in sorted(re.findall(r"[A-Za-z0-9]{4,}", query or ""), key=len, reverse=True):
+            wl = w.lower()
+            if wl not in stop_words and wl not in [x.lower() for x in words]:
+                words.append(w)
+            if len(words) >= 3:
+                break
+        terms = [query.strip()] + [w for w in words if w.lower() != query.strip().lower()]
+
+        for term in terms:
+            if not term:
+                continue
+            api_url = f"{self.base_url}/service/complete.json?genre={genre}&keywords={urllib.parse.quote_plus(term)}"
+            raw = self.make_request(api_url, headers={
+                'Referer': self.base_url + '/videos',
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+            })
+            if not raw:
+                continue
+            try:
+                data = json.loads(raw)
+            except Exception:
+                continue
+            results = data.get('results')
+            if not data.get('success') or not isinstance(results, dict):
+                continue
+            for group in ('tag', 'category', 'pornstar', 'channel'):
+                items = (results.get(group) or {}).get('items') or []
+                for item in items:
+                    href = (item.get('href') or '').strip()
+                    if href:
+                        return urllib.parse.urljoin(self.base_url, href)
+        return None
+
     def process_content(self, url, query=None, page=1):
         if not url or url == "BOOTSTRAP" or url.strip('/') == self.base_url.strip('/'):
              url, _ = self.get_start_url_and_label()
@@ -301,7 +359,18 @@ class PornDoe(BaseWebsite):
             current_url = base_url
 
         html, headers = self.make_request(current_url, return_headers=True)
+        if '/search' in current_url and (not html or not re.search(r'class=["\'][^"\']*video-item(?!-)', html)):
+            import urllib.parse
+            q = (urllib.parse.parse_qs(urllib.parse.urlparse(current_url).query).get('q') or [''])[0].strip()
+            if q:
+                fallback_url = self._search_via_complete_api(q)
+                if fallback_url:
+                    self._catalog_error = None
+                    base_url = fallback_url
+                    paged_fallback_url = f"{base_url}{'&' if '?' in base_url else '?'}page={page}" if page > 1 else base_url
+                    html, headers = self.make_request(paged_fallback_url, return_headers=True)
         if not html:
+            self.notify_error("Could not load PornDoe page")
             self.end_directory()
             return
 

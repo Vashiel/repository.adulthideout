@@ -206,10 +206,9 @@ class MangoPorn(BaseWebsite):
                         links.append(h_url)
 
         # Check host links directly in movie page
-        host_pattern = r'href=[\"\'](https?://(?:[^/]*dood[^/]*|playmogo\.com|luluvido\.com|doply\.net|[^/]*mixdrop[^/]*|voe\.sx)/[^\"\']+)[\"\']'
-        for match in re.finditer(host_pattern, content or "", re.I):
+        for match in re.finditer(r'href=[\"\'](https?://[^\"\']+)[\"\']', content or "", re.I):
             host_url = html.unescape(match.group(1))
-            if host_url not in seen:
+            if host_url not in seen and (resolver.resolver_key_for_embed(host_url) or urllib.parse.urlsplit(host_url).hostname == "doply.net"):
                 seen.add(host_url)
                 links.append(host_url)
 

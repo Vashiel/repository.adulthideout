@@ -289,56 +289,38 @@ class XMoviesForYou(BaseWebsite):
         play_headers = {}
 
         # Collect hosters from page
+        from resources.lib.host_links import extract_host_links
         from resources.lib.resolvers import resolver
-        
-        # We look for any absolute links that might be hosters
-        all_links = re.findall(r'href="(https?://[^"]+)"', page_html, re.IGNORECASE)
-        
-        # These are the hosters we know xmoviesforyou uses
-        hoster_keywords = ['streamtape', 'mixdrop', 'm1xdrop', 'myvidplay', 'doodstream', 
-                           'dsvplay', 'dood.', 'lulustream', 'voe.sx', 'voe-unblock', 
-                           'filemoon', 'upstream']
+
+        raw_links = extract_host_links(page_html)
+        raw_links.extend(re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)["\']', page_html, re.IGNORECASE))
+        raw_links.extend(re.findall(r'href="(https?://[^"]+)"', page_html, re.IGNORECASE))
 
         hoster_links = []
-        for link in all_links:
-            link_decoded = html.unescape(link)
-            if any(h in link_decoded.lower() for h in hoster_keywords):
+        seen = set()
+        for link in raw_links:
+            link_decoded = html.unescape(link).replace("\\/", "/").strip()
+            if link_decoded.startswith("//"):
+                link_decoded = "https:" + link_decoded
+            link_decoded = re.sub(r"(doodstream\.[^/]+|dood\.[^/]+|dsvplay\.[^/]+|myvidplay\.[^/]+)/d/", r"\1/e/", link_decoded, flags=re.I)
+            link_decoded = re.sub(r"(streamtape\.[^/]+)/v/", r"\1/e/", link_decoded, flags=re.I)
+            link_decoded = re.sub(r"(mixdrop\.[^/]+|m1xdrop\.[^/]+)/f/", r"\1/e/", link_decoded, flags=re.I)
+            if link_decoded not in seen and resolver.resolver_key_for_embed(link_decoded):
+                seen.add(link_decoded)
                 hoster_links.append(link_decoded)
 
-        # Prioritize DoodStream links
-        dood_keywords = ['dood', 'dsvplay', 'myvidplay']
-        hoster_links.sort(key=lambda x: not any(k in x.lower() for k in dood_keywords))
+        self.logger.info(f"[XMoviesForYou] Found {len(hoster_links)} potential hoster links")
 
-        self.logger.info(f"[XMoviesForYou] Found {len(hoster_links)} potential hoster links (DoodStream prioritized)")
-
-        # Try resolving each one until one works
-        for hoster_url in hoster_links:
-            self.logger.info(f"[XMoviesForYou] Trying to resolve: {hoster_url}")
-            try:
-                result = resolver.resolve(hoster_url, referer=url)
-                
-                # Unpack result
-                res_url = None
-                res_headers = {}
-                if isinstance(result, tuple):
-                    res_url = result[0]
-                    res_headers = result[1] if len(result) > 1 else {}
-                elif isinstance(result, str):
-                    res_url = result
-                
-                if res_url and res_url.startswith('http'):
-                    # The resolver.py returns the original URL if no specific resolver is found.
-                    # We check if it actually did anything (by comparing clean URLs)
-                    clean_res = res_url.split('|')[0]
-                    clean_orig = hoster_url.split('|')[0]
-                    
-                    if clean_res != clean_orig:
-                        stream_url = res_url
-                        play_headers = res_headers
-                        self.logger.info(f"[XMoviesForYou] Successfully resolved: {stream_url[:80]}")
-                        break
-            except Exception as e:
-                self.logger.error(f"[XMoviesForYou] Error resolving {hoster_url}: {e}")
+        resolved_url, resolved_headers, _ = resolver.resolve_first_working(
+            hoster_links,
+            referer=url,
+            addon=self.addon,
+            site_priority=("doodstream",),
+        )
+        if resolved_url:
+            stream_url = resolved_url
+            play_headers = resolved_headers or {}
+            self.logger.info(f"[XMoviesForYou] Successfully resolved: {stream_url[:80]}")
 
         # Final Fallback: Direct sources in page (legacy)
         if not stream_url:

@@ -13,7 +13,7 @@ from resources.lib.resolvers import resolver
 
 
 class StreamPorn(BaseWebsite):
-    HOST_PRIORITY = ("streamtape", "mixdrop", "voe.sx", "lulustream", "luluvido", "vidara", "dood", "playmogo", "doply")
+    HOST_PRIORITY = ("streamtape", "mixdrop", "voe", "lulustream", "vidara", "doodstream")
 
     def __init__(self, addon_handle, addon=None):
         super().__init__("streamporn", "https://streamporn.li/", "https://streamporn.li/?s={}", addon_handle, addon=addon)
@@ -111,22 +111,24 @@ class StreamPorn(BaseWebsite):
             url = html.unescape(raw).replace("&amp;", "&")
             url = re.sub(r"(doodstream\.[^/]+|doply\.net)/d/", r"\1/e/", url, flags=re.I)
             url = re.sub(r"(mixdrop\.[^/]+)/f/", r"\1/e/", url, flags=re.I)
-            if any(host in url.lower() for host in self.HOST_PRIORITY) and not any(dead in url.lower() for dead in ("deleted", "nitroflare", "rapidgator", "frdl")):
+            if (resolver.resolver_key_for_embed(url) or urllib.parse.urlsplit(url).hostname == "doply.net") and not any(dead in url.lower() for dead in ("deleted", "nitroflare", "rapidgator", "frdl")):
                 links.append(url)
         links = list(dict.fromkeys(links))
-        links.sort(key=lambda value: next((i for i, host in enumerate(self.HOST_PRIORITY) if host in value.lower()), 99))
+        addon = getattr(self, "addon", None)
+        links.sort(key=lambda value: resolver.resolver_sort_key_for_url(value, addon=addon, site_priority=self.HOST_PRIORITY))
         return links
 
     def resolve_recording_stream(self, url):
         page = self._get(url, referer=self.base_url)
-        for host_url in self._host_links(page):
-            try:
-                result = resolver.resolve(host_url, referer=url, headers={"User-Agent": self.ua, "Referer": url})
-                stream, headers = (result[0], result[1] if len(result) > 1 else {}) if isinstance(result, tuple) else (result, {})
-                if stream and stream.startswith("http"):
-                    return {"url": stream, "headers": headers or {}, "extension": "m3u8" if ".m3u8" in stream else "mp4"}
-            except Exception as exc:
-                self.logger.warning("[StreamPorn] Resolver failed for %s: %s", host_url, exc)
+        stream, headers, _ = resolver.resolve_first_working(
+            self._host_links(page),
+            referer=url,
+            headers={"User-Agent": self.ua, "Referer": url},
+            addon=self.addon,
+            site_priority=self.HOST_PRIORITY,
+        )
+        if stream:
+            return {"url": stream, "headers": headers or {}, "extension": "m3u8" if ".m3u8" in stream else "mp4"}
         return None
 
     def play_video(self, url):

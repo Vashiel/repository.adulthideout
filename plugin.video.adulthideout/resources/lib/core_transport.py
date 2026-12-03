@@ -179,6 +179,9 @@ def _core_solution(url, headers, timeout):
     content_type = str((solution.get("headers") or {}).get("content-type", "text/html")).lower()
     if not any(kind in content_type for kind in _TEXT_TYPES):
         return None  # binary bodies do not survive the Core's text response
+    body_text = solution.get("response") or ""
+    if "\x00" in body_text[:4096] and body_text.count("\ufffd") >= 16:
+        return None  # binary payload disguised as text/html (e.g. encrypted .html HLS segments)
     return solution
 
 

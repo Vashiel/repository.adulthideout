@@ -77,13 +77,21 @@ class MyGoodPorn(KVSTubeWebsite):
 
     def resolve_recording_stream(self, url):
         content = self._get(url, self.base_url)
-        embeds = re.findall(r'<iframe\b[^>]+src=["\'](https?://[^"\']+)', content or "", re.I)
-        for embed in embeds:
-            stream, headers = resolver.resolve(embed, referer=url, headers=self._headers(url))
+        embeds = [
+            embed for embed in re.findall(r'<iframe\b[^>]+src=["\'](https?://[^"\']+)', content or "", re.I)
+            if resolver.resolver_key_for_embed(embed)
+        ]
+        if embeds:
+            stream, headers, _ = resolver.resolve_first_working(
+                embeds,
+                referer=url,
+                headers=self._headers(url),
+                addon=self.addon,
+            )
             if stream:
                 return {
                     "url": stream,
                     "headers": headers or {},
                     "extension": "m3u8" if ".m3u8" in stream.lower() else "mp4",
                 }
-        return None
+        return super().resolve_recording_stream(url)

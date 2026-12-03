@@ -184,7 +184,11 @@ class OneTwoThreeAV(BaseWebsite):
             if not match:
                 continue
             embed_id = match.group(1)
-            stream_api = "{}://{}/stream?id={}".format(parsed.scheme, parsed.netloc, embed_id)
+            params = dict(urllib.parse.parse_qsl(parsed.query))
+            params["id"] = embed_id
+            stream_api = "{}://{}/stream?{}".format(
+                parsed.scheme, parsed.netloc, urllib.parse.urlencode(params)
+            )
             try:
                 response = self.session.get(
                     stream_api,

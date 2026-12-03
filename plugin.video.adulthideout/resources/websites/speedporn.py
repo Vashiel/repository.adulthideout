@@ -15,9 +15,8 @@ from resources.lib.resolvers import resolver
 class SpeedpornWebsite(BaseWebsite):
     HOST_PRIORITY = [
         "lulustream",
-        "luluvid",
         "streamtape",
-        "voe.sx",
+        "voe",
         "mixdrop",
         "doodstream",
         "doply",
@@ -256,7 +255,7 @@ class SpeedpornWebsite(BaseWebsite):
             url = self._normalize_hoster_url(raw_url)
             lowered = url.lower()
             if (url and url not in seen and "deleted" not in lowered
-                    and resolver.resolver_entry_for_url(url)):
+                    and resolver.resolver_key_for_embed(url)):
                 seen.add(url)
                 links.append(url)
 
@@ -274,20 +273,21 @@ class SpeedpornWebsite(BaseWebsite):
                     seen.add(url)
                     links.append(url)
 
-        host_pattern = r'https?://(?:[^/\s"\']*\.)?(?:lulustream|luluvid|streamtape|voe\.sx|mixdrop|doodstream|doply)[^\s"\'<>]+'
+        host_pattern = r'https?://[^\s"\'<>]+'
         for raw_url in re.findall(host_pattern, page_html or "", re.IGNORECASE):
             url = self._normalize_hoster_url(raw_url)
             lower_url = url.lower()
-            if url and url not in seen and "deleted" not in lower_url and "api/" not in lower_url and "://api." not in lower_url:
+            if (url and url not in seen and (resolver.resolver_key_for_embed(url)
+                    or urllib.parse.urlsplit(url).hostname == "doply.net")
+                    and "deleted" not in lower_url and "api/" not in lower_url and "://api." not in lower_url):
                 seen.add(url)
                 links.append(url)
 
         def priority(value):
-            lower = value.lower()
-            for idx, host in enumerate(self.HOST_PRIORITY):
-                if host in lower:
-                    return idx
-            return len(self.HOST_PRIORITY)
+            key = resolver.resolver_key_for_embed(value)
+            if not key and urllib.parse.urlsplit(value).hostname == "doply.net":
+                key = "doply"
+            return self.HOST_PRIORITY.index(key) if key in self.HOST_PRIORITY else len(self.HOST_PRIORITY)
 
         links.sort(key=priority)
         return links
@@ -304,18 +304,15 @@ class SpeedpornWebsite(BaseWebsite):
             return None, None, "No SpeedPorn host links found"
 
         self.logger.info("[SpeedPorn] Found %d host links", len(host_links))
-        for link in host_links:
-            try:
-                self.logger.info("[SpeedPorn] Trying hoster: %s", link[:100])
-                result = resolver.resolve(link, referer=url, headers={"User-Agent": self.ua, "Referer": url})
-                if isinstance(result, tuple):
-                    candidate, headers = result
-                else:
-                    candidate, headers = result, {}
-                if candidate and candidate.startswith("http"):
-                    return candidate, headers or {}, None
-            except Exception as exc:
-                self.logger.warning("[SpeedPorn] Resolver failed for %s: %s", link[:80], exc)
+        stream_url, headers, _ = resolver.resolve_first_working(
+            host_links,
+            referer=url,
+            headers={"User-Agent": self.ua, "Referer": url},
+            addon=self.addon,
+            site_priority=self.HOST_PRIORITY,
+        )
+        if stream_url:
+            return stream_url, headers or {}, None
 
         return None, None, "Could not resolve SpeedPorn stream"
 

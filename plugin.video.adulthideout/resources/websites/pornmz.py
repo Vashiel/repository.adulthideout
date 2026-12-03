@@ -196,10 +196,21 @@ class PornMZ(BaseWebsite):
 
         # 3. Fallback to external resolver
         try:
-            from resources.lib import resolver
-            resolved = resolver.resolve_first_working(html_content, referer=url)
-            if resolved:
-                return resolved
+            from resources.lib.host_links import extract_host_links
+            from resources.lib.resolvers import resolver
+            mirrors = []
+            seen = set()
+            for raw in re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)["\']', html_content, re.I) + extract_host_links(html_content):
+                candidate = html.unescape(raw or "").strip()
+                if candidate.startswith("//"):
+                    candidate = "https:" + candidate
+                if candidate.startswith(("http://", "https://")) and candidate not in seen:
+                    seen.add(candidate)
+                    mirrors.append(candidate)
+            stream_url, headers, _ = resolver.resolve_first_working(mirrors, referer=url, addon=self.addon)
+            if stream_url:
+                ext = "m3u8" if ".m3u8" in stream_url.lower() else "mp4"
+                return {"url": stream_url, "headers": headers or {}, "extension": ext}
         except Exception:
             pass
 

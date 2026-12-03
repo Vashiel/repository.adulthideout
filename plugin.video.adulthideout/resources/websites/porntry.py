@@ -243,9 +243,9 @@ class Porntry(BaseWebsite):
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
 
-        source_match = re.search(r'<source[^>]+src="([^"]+\.mp4/?)"', html_content, re.IGNORECASE)
+        source_match = re.search(r'<source[^>]+src=["\']([^"\']+\.mp4/?(?:\?[^"\']*)?)["\']', html_content, re.IGNORECASE)
         if not source_match:
-            source_match = re.search(r'(https://www\.porntry\.com/get_file/[^"\']+\.mp4/?)', html_content, re.IGNORECASE)
+            source_match = re.search(r'(https://www\.porntry\.com/get_file/[^"\'\s<>]+\.mp4/?(?:\?[^"\'\s<>]*)?)', html_content, re.IGNORECASE)
         if not source_match:
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return

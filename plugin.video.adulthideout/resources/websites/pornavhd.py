@@ -123,11 +123,20 @@ class PornAVHD(BaseWebsite):
 
     def resolve_recording_stream(self, url):
         page = self._get(url, self.base_url)
-        embeds = re.findall(r'<iframe\b[^>]*src=["\'](https?://(?:[a-z0-9-]+\.)?(?:recordplay|playrecord|playerrecord)\.[a-z]+/(?:e|embed)/[^"\']+)', page or "", re.I)
-        for embed in embeds:
-            stream, headers = resolver.resolve(embed, referer=url, headers=self._headers(url))
-            if stream:
-                return {"url": stream, "headers": headers or {}, "extension": "m3u8"}
+        embeds = [
+            html.unescape(src).strip()
+            for src in re.findall(r'<iframe\b[^>]*src=["\']([^"\']+)["\']', page or "", re.I)
+            if resolver.resolver_key_for_embed(html.unescape(src).strip())
+        ]
+        stream, headers, _ = resolver.resolve_first_working(
+            embeds,
+            referer=url,
+            headers=self._headers(url),
+            addon=self.addon,
+            site_priority=("recordplay",),
+        )
+        if stream:
+            return {"url": stream, "headers": headers or {}, "extension": "m3u8"}
         return None
 
 

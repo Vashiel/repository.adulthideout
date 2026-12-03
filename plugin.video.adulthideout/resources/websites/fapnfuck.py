@@ -14,7 +14,7 @@ class FapNFuck(KVSTubeWebsite):
     }
     categories_path = "/categories/"
     models_path = "/models/"
-    next_page_full_count = 30
+    next_page_full_count = 24
     use_playback_proxy = True
     skip_category_titles = {
         "ar", "cs", "de", "en", "es", "fr", "hi", "id", "it", "ja", "ko", "nl",

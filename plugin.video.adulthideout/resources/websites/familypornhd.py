@@ -299,26 +299,25 @@ class FamilyPornHD(BaseWebsite):
             )
             return
 
-        # Extract the WatchStreamHD embed iframe
-        iframes = re.findall(
-            r'<iframe\b[^>]+src="([^"]+)"',
-            page_html,
-            re.IGNORECASE,
-        )
-        embed_url = None
-        for iframe in iframes:
-            if "watchstreamhd.com" in iframe:
-                embed_url = html.unescape(iframe).strip()
-                break
-
-        if not embed_url:
+        # Extract embed iframes
+        iframes = [
+            html.unescape(iframe).strip()
+            for iframe in re.findall(r'<iframe\b[^>]+src="([^"]+)"', page_html, re.IGNORECASE)
+            if resolver.resolver_key_for_embed(html.unescape(iframe).strip())
+        ]
+        if not iframes:
             self.notify_error("Could not find WatchStreamHD embed on video page")
             xbmcplugin.setResolvedUrl(
                 self.addon_handle, False, xbmcgui.ListItem()
             )
             return
 
-        stream_url, play_headers = resolver.resolve(embed_url, referer=url)
+        stream_url, play_headers, _ = resolver.resolve_first_working(
+            iframes,
+            referer=url,
+            addon=self.addon,
+            site_priority=("watchstreamhd",),
+        )
         if not stream_url:
             self.notify_error("Could not resolve stream from WatchStreamHD")
             xbmcplugin.setResolvedUrl(

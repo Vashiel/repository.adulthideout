@@ -409,6 +409,7 @@ class FullXCinema(BaseWebsite):
         iframe_tags = re.findall(r'<iframe(.*?)>', content, re.IGNORECASE | re.DOTALL)
         ad_keywords = ['magsrv', 'ads', 'banner', 'juicyads', 'trafficjunky', 'ero-advertising', 'pop']
 
+        generic_iframes = []
         for iframe_content in iframe_tags:
             srcs = re.findall(r'(?:src|data-src)=["\']([^"\']+)["\']', iframe_content, re.IGNORECASE)
             
@@ -435,18 +436,16 @@ class FullXCinema(BaseWebsite):
                         self._play_stream(stream_url, referer_url="https://www.eporner.com/")
                         return
 
-                self.logger.info(f"Attempting to resolve iframe with generic resolver: {iframe_src}")
-                try:
-                    result = resolver.resolve(iframe_src)
-                    stream_url = None
-                    if isinstance(result, tuple): stream_url = result[0] 
-                    elif isinstance(result, str): stream_url = result
+                if iframe_src not in generic_iframes:
+                    generic_iframes.append(iframe_src)
 
-                    if stream_url and stream_url.startswith('http') and not 'videohclips.com/embed' in stream_url and not 'eporner.com/embed' in stream_url:
-                        self.logger.info(f"Resolver returned: {stream_url}")
-                        self._play_stream(stream_url)
-                        return
-                except Exception: pass
+        if generic_iframes:
+            self.logger.info(f"Attempting to resolve {len(generic_iframes)} iframe(s) via resolver_first_working")
+            stream_url, _, _ = resolver.resolve_first_working(generic_iframes, referer=url, addon=self.addon)
+            if stream_url and stream_url.startswith('http') and 'videohclips.com/embed' not in stream_url and 'eporner.com/embed' not in stream_url:
+                self.logger.info(f"Resolver returned: {stream_url}")
+                self._play_stream(stream_url)
+                return
 
         self.logger.error(f"Could not find playable stream on page {url}")
         self.notify_error("No playable stream found.")

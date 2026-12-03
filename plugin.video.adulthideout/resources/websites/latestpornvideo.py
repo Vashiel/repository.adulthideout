@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import re
+import html
 import urllib.parse
 
 from resources.lib.resolvers import resolver
@@ -27,15 +28,24 @@ class LatestPornVideo(WordPressApiTube):
 
     def resolve_recording_stream(self, url):
         page_html = self._get(url, referer=self.base_url)
-        match = re.search(
-            # lplaygo.com is LuLuStream under another name (embeds since 2026-11).
-            r'<iframe\b[^>]+src=["\'](https?://(?:www\.)?(?:luluvdo|lulustream|lulu|lplaygo)[^"\']+)',
+        frames = re.findall(
+            r'<iframe\b[^>]+src=["\']([^"\']+)',
             page_html or "",
             re.IGNORECASE,
         )
-        if not match:
+        mirrors = [
+            u for u in map(html.unescape, frames)
+            if resolver.resolver_key_for_embed(u)
+        ]
+        if not mirrors:
             return None
-        stream_url, headers = resolver.resolve(match.group(1), referer=url, headers=self._headers(url))
+        stream_url, headers, _ = resolver.resolve_first_working(
+            mirrors,
+            referer=url,
+            headers=self._headers(url),
+            addon=getattr(self, "addon", None),
+            site_priority=("lulustream",),
+        )
         if not stream_url:
             return None
         extension = "m3u8" if ".m3u8" in stream_url.lower() else "mp4"

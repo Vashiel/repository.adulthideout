@@ -1,4 +1,5 @@
 import os
+import html
 import re
 import sys
 import json
@@ -115,7 +116,7 @@ class SxyPrnWebsite(BaseWebsite):
             items_added += 1
 
         if items_added > 0:
-             self.add_next_page(url, page)
+             self.add_next_page(url, page, content)
         else:
              if page == 1:
                  self.notify_error("No videos found")
@@ -128,8 +129,25 @@ class SxyPrnWebsite(BaseWebsite):
             return None
         return urllib.parse.urljoin(self.base_url, match.group(1))
 
-    def add_next_page(self, url, page):
+    def add_next_page(self, url, page, current_content):
         next_page = page + 1
+        current = urllib.parse.urlsplit(url)
+        current_offset = urllib.parse.parse_qs(current.query).get("page", ["0"])[0]
+        path = re.sub(r"\.html$", "", current.path.rstrip("/"), flags=re.I).casefold()
+        pager = []
+        for href in re.findall(r"""\bhref=['"]([^'"]+)['"]""", current_content):
+            candidate = urllib.parse.urljoin(url, html.unescape(href))
+            parts = urllib.parse.urlsplit(candidate)
+            value = urllib.parse.parse_qs(parts.query).get("page", [""])[0]
+            if (parts.netloc == current.netloc and parts.scheme == current.scheme
+                    and re.sub(r"\.html$", "", parts.path.rstrip("/"), flags=re.I).casefold() == path
+                    and value.isdecimal()):
+                pager.append((int(value), candidate))
+        if pager and current_offset.isdecimal():
+            following = [item for item in pager if item[0] > int(current_offset)]
+            if following:
+                self.add_dir(f"[COLOR blue]Next Page >>[/COLOR]", min(following)[1], 2, self.icons.get('default'))
+            return
         offset = re.search(r'^(.*/blog/[^/?]+/)(\d+)(\?.*)?$', url)
         if offset:
             # Blog lists page by post offset: /blog/all/0, /blog/all/20, ...
@@ -141,7 +159,6 @@ class SxyPrnWebsite(BaseWebsite):
         else:
              next_url = f"{url.rstrip('/')}/{next_page}.html"
 
-        current_content = self.make_request(url)
         next_content = self.make_request(next_url)
         if not next_content:
             return

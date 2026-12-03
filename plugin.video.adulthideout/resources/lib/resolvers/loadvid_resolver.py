@@ -1,16 +1,12 @@
 # -*- coding: utf-8 -*-
-import hashlib
 import json
-import os
 import re
 import urllib.parse
 
 import requests
 import xbmc
-import xbmcvfs
 
-from resources.lib.resolvers import resolver_utils
-from resources.lib.thumb_proxy import build_loadvid_url
+from resources.lib.resolvers import local_hls_proxy, resolver_utils
 
 
 def _field(page, name):
@@ -27,46 +23,46 @@ def resolve(url, referer=None, headers=None):
         "Accept-Encoding": "identity",
     })
     try:
-        response = session.get(url, headers=request_headers, timeout=20)
-        response.raise_for_status()
-        csrf = re.search(r'name=["\']csrf-token["\']\s+content=["\']([^"\']+)', response.text, re.I)
-        video_hash = _field(response.text, "videoHash")
-        video_token = _field(response.text, "videoToken")
-        if not csrf or not video_hash or not video_token:
-            return None, {}
+        with local_hls_proxy.core_bypass():
+            response = session.get(url, headers=request_headers, timeout=20)
+            response.raise_for_status()
+            csrf = re.search(r'name=["\']csrf-token["\']\s+content=["\']([^"\']+)', response.text, re.I)
+            video_hash = _field(response.text, "videoHash")
+            video_token = _field(response.text, "videoToken")
+            if not csrf or not video_hash or not video_token:
+                return None, {}
 
-        parsed = urllib.parse.urlparse(url)
-        origin = "{}://{}".format(parsed.scheme, parsed.netloc)
-        api_headers = {
-            "User-Agent": request_headers["User-Agent"],
-            "Referer": url,
-            "Origin": origin,
-            "Content-Type": "application/json",
-            "X-CSRF-TOKEN": csrf.group(1),
-            "Accept": "application/vnd.apple.mpegurl,*/*",
-            "Accept-Encoding": "identity",
-        }
-        playlist = session.post(
-            origin + "/videos/resolve-token",
-            headers=api_headers,
-            data=json.dumps({"token": video_token, "hash": video_hash}),
-            timeout=20,
-        )
-        playlist.raise_for_status()
+            parsed = urllib.parse.urlparse(url)
+            origin = "{}://{}".format(parsed.scheme, parsed.netloc)
+            api_headers = {
+                "User-Agent": request_headers["User-Agent"],
+                "Referer": url,
+                "Origin": origin,
+                "Content-Type": "application/json",
+                "X-CSRF-TOKEN": csrf.group(1),
+                "Accept": "application/vnd.apple.mpegurl,*/*",
+                "Accept-Encoding": "identity",
+            }
+            playlist = session.post(
+                origin + "/videos/resolve-token",
+                headers=api_headers,
+                data=json.dumps({"token": video_token, "hash": video_hash}),
+                timeout=20,
+            )
+            playlist.raise_for_status()
         if "#EXTM3U" not in playlist.text[:1024]:
             return None, {}
 
-        temp_dir = xbmcvfs.translatePath("special://temp")
-        filename = "adulthideout_loadvid_{}.m3u8".format(
-            hashlib.sha1(video_hash.encode("utf-8")).hexdigest()[:16]
+        server = local_hls_proxy.LocalHlsProxyServer(
+            static_playlist=playlist.text,
+            base_url=origin + "/",
+            headers={
+                "User-Agent": request_headers["User-Agent"],
+                "Referer": origin + "/",
+                "Origin": origin,
+            },
         )
-        path = os.path.join(temp_dir, filename)
-        with open(path, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(playlist.text)
-        local_url = build_loadvid_url(filename)
-        if not local_url:
-            xbmc.log("[AdultHideout][loadvid] Persistent proxy is unavailable", xbmc.LOGERROR)
-            return None, {}
+        local_url = server.start()
         xbmc.log("[AdultHideout][loadvid] HLS playlist resolved", xbmc.LOGINFO)
         return local_url, {}
     except Exception as exc:

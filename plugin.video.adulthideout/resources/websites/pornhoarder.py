@@ -356,22 +356,14 @@ class PornhoarderWebsite(BaseWebsite):
     NETU_ONLY_HOSTS = ("dirtyvideo", "netu", "waaw", "hqq")
     HOST_PRIORITY = [
         "lulustream",
-        "luluvdo",
-        "playmogo",
+        "doodstream",
         "vidello",
         "vidhide",
-        "minochinos",
-        "callistanise",
-        "sunflowercreativeworks",
         "streamtape",
-        "dood",
         "voe",
         "mixdrop",
         "bigwarp",
         "dirtyvideo",
-        "netu",
-        "waaw",
-        "hqq",
     ]
 
     SORT_OPTIONS = ["Latest", "Trending", "Random"]
@@ -706,16 +698,13 @@ class PornhoarderWebsite(BaseWebsite):
                 lower = url.lower()
                 if not url.startswith("http") or "pornhoarder." in lower or "pictures" in lower:
                     continue
-                if any(host in lower for host in self.HOST_PRIORITY) and "api/" not in lower and "://api." not in lower and url not in seen:
+                if resolver.resolver_key_for_embed(url) and "api/" not in lower and "://api." not in lower and url not in seen:
                     seen.add(url)
                     links.append(url)
 
         def priority(value):
-            lower = value.lower()
-            for idx, host in enumerate(self.HOST_PRIORITY):
-                if host in lower:
-                    return idx
-            return len(self.HOST_PRIORITY)
+            key = resolver.resolver_key_for_embed(value)
+            return self.HOST_PRIORITY.index(key) if key in self.HOST_PRIORITY else len(self.HOST_PRIORITY)
 
         links.sort(key=priority)
         return links
@@ -876,92 +865,142 @@ class PornhoarderWebsite(BaseWebsite):
         self.notify_error("PornHoarder verification failed")
         return ""
 
-    def resolve_recording_stream(self, url):
+    def _extract_server_pages(self, video_html, current_url):
+        addon = getattr(self, "addon", None)
+        current_label = ""
+        hosted_match = re.search(r'title=["\']hosted on\s+([^"\']+)["\']', video_html or "", re.IGNORECASE)
+        if hosted_match:
+            current_label = self._clean(hosted_match.group(1)).lower()
+
+        entries = []
+        seen = set()
+        if current_url:
+            norm_current = self._absolute(current_url)
+            seen.add(norm_current)
+            entries.append((norm_current, current_label, video_html))
+
+        server_block = re.search(
+            r'<div[^>]+class=["\'][^"\']*video-detail-servers[^"\']*["\'][^>]*>([\s\S]*?)</div>',
+            video_html or "",
+            re.IGNORECASE,
+        )
+        if server_block:
+            for anchor_match in re.finditer(
+                r'<a\b([^>]+href=(["\'])([^"\']*/pornvideo/[^"\']+)\2[^>]*)>([\s\S]*?)</a>',
+                server_block.group(1),
+                re.IGNORECASE,
+            ):
+                attrs = anchor_match.group(1)
+                target = self._absolute(anchor_match.group(3))
+                inner = anchor_match.group(4)
+                if not target or target in seen:
+                    continue
+                seen.add(target)
+                label = ""
+                title_m = re.search(r'title=["\']Watch this video on\s+([^"\']+)["\']', attrs, re.IGNORECASE)
+                if title_m:
+                    label = self._clean(title_m.group(1)).lower()
+                if not label:
+                    alt_m = re.search(r'alt=["\']([^"\']+)["\']', inner, re.IGNORECASE)
+                    if alt_m:
+                        label = self._clean(alt_m.group(1)).lower()
+                if not label:
+                    label = self._clean(inner).lower()
+                entries.append((target, label, None))
+
+        filtered = []
+        for target, label, cached_html in entries:
+            key = resolver.resolver_key_for_label(label)
+            if key and not resolver.is_resolver_key_enabled(key, addon):
+                continue
+            filtered.append((target, label, key, cached_html))
+
+        filtered.sort(
+            key=lambda item: resolver.resolver_sort_key_for_key(
+                item[2], addon=addon, site_priority=self.HOST_PRIORITY
+            )
+        )
+        return [(target, label, cached_html) for target, label, _, cached_html in filtered]
+
+    def _resolve_video_stream(self, url, allow_captcha=True):
         video_html = self._make_request(url)
         if not video_html:
-            return None
+            return None, {}, "", [], "load_failed"
 
-        player_url = self._extract_player_url(video_html)
-        if not player_url:
-            return None
+        addon = getattr(self, "addon", None)
+        server_pages = self._extract_server_pages(video_html, url)
+        if not server_pages:
+            return None, {}, "", [], "disabled_or_none"
 
-        player_html = self._make_request(player_url, referer=url)
-        if self._is_captcha_page(player_html):
-            player_html = self._solve_player_captcha(player_html, player_url)
-        host_links = self._extract_host_links(player_html)
-        if not host_links:
-            player_html = self._make_request(player_url, referer=player_url, method="POST", data={"play": ""})
+        all_host_links = []
+        saw_player = False
+        for srv_url, srv_label, cached_html in server_pages:
+            page_html = cached_html if cached_html is not None else self._make_request(srv_url, referer=url)
+            if not page_html:
+                continue
+
+            player_url = self._extract_player_url(page_html)
+            if not player_url:
+                continue
+            saw_player = True
+
+            player_html = self._make_request(player_url, referer=srv_url)
             if self._is_captcha_page(player_html):
+                if not allow_captcha:
+                    continue
                 player_html = self._solve_player_captcha(player_html, player_url)
             host_links = self._extract_host_links(player_html)
-        if not host_links:
-            return None
+            if not host_links:
+                self.logger.info("[PornHoarder] Initial player page had no hoster links (%s), trying play POST", srv_label or "default")
+                player_html = self._make_request(player_url, referer=player_url, method="POST", data={"play": ""})
+                if self._is_captcha_page(player_html):
+                    if not allow_captcha:
+                        continue
+                    player_html = self._solve_player_captcha(player_html, player_url)
+                host_links = self._extract_host_links(player_html)
+            if not host_links:
+                continue
 
-        for link in host_links:
-            try:
-                result = resolver.resolve(link, referer=player_url, headers={"User-Agent": self.ua, "Referer": player_url})
-                if isinstance(result, tuple):
-                    candidate, headers = result
-                else:
-                    candidate, headers = result, {}
-                if candidate and candidate.startswith("http"):
-                    ext = "m3u8" if ".m3u8" in candidate else "mp4"
-                    return {"url": candidate, "headers": headers or {}, "extension": ext}
-            except Exception as exc:
-                self.logger.warning("[PornHoarder] Resolver failed for %s: %s", link[:80], exc)
-        return None
+            for link in host_links:
+                if link not in all_host_links:
+                    all_host_links.append(link)
+
+            stream_url, stream_headers, _ = resolver.resolve_first_working(
+                host_links,
+                referer=player_url,
+                headers={"User-Agent": self.ua, "Referer": player_url},
+                addon=addon,
+                site_priority=self.HOST_PRIORITY,
+            )
+            if stream_url:
+                return stream_url, stream_headers or {}, player_url, all_host_links, None
+
+        if not saw_player:
+            return None, {}, "", all_host_links, "no_player"
+        if not all_host_links:
+            return None, {}, "", all_host_links, "no_hoster"
+        return None, {}, "", all_host_links, "resolve_failed"
+
+    def resolve_recording_stream(self, url):
+        stream_url, stream_headers, _, _, _ = self._resolve_video_stream(url, allow_captcha=True)
+        if not stream_url:
+            return None
+        ext = "m3u8" if ".m3u8" in stream_url.lower() else "mp4"
+        return {"url": stream_url, "headers": stream_headers, "extension": ext}
 
     def play_video(self, url):
-        video_html = self._make_request(url)
-        if not video_html:
+        stream_url, stream_headers, player_url, host_links, reason = self._resolve_video_stream(url, allow_captcha=True)
+        if reason == "load_failed":
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
-
-        player_url = self._extract_player_url(video_html)
-        if not player_url:
+        if reason == "no_player":
             self.notify_error("No PornHoarder player found")
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
-
-        player_html = self._make_request(player_url, referer=url)
-        if self._is_captcha_page(player_html):
-            player_html = self._solve_player_captcha(player_html, player_url)
-        host_links = self._extract_host_links(player_html)
-        if not host_links:
-            self.logger.info("[PornHoarder] Initial player page had no hoster links, trying play POST")
-            player_html = self._make_request(player_url, referer=player_url, method="POST", data={"play": ""})
-            if self._is_captcha_page(player_html):
-                player_html = self._solve_player_captcha(player_html, player_url)
-            host_links = self._extract_host_links(player_html)
-        if not host_links:
+        if reason in ("no_hoster", "disabled_or_none"):
             self.notify_error("No playable hoster found")
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
-
-        stream_url = None
-        stream_headers = {}
-        for link in host_links:
-            try:
-                self.logger.info("[PornHoarder] Trying hoster: %s", link[:100])
-                result = resolver.resolve(link, referer=player_url, headers={"User-Agent": self.ua, "Referer": player_url})
-                if isinstance(result, tuple):
-                    candidate, headers = result
-                else:
-                    candidate, headers = result, {}
-                if candidate and candidate.startswith("http"):
-                    if resolver.resolver_preflight_enabled(self.addon) and not resolver.probe_resolved_stream(
-                        candidate, headers or {}, timeout=5
-                    ):
-                        self.logger.warning(
-                            "[PornHoarder] Resolved stream failed preflight; trying next hoster: %s",
-                            link[:100],
-                        )
-                        continue
-                    stream_url = candidate
-                    stream_headers = headers or {}
-                    break
-            except Exception as exc:
-                self.logger.warning("[PornHoarder] Resolver failed for %s: %s", link[:80], exc)
 
         if not stream_url:
             if any(any(host in link.lower() for host in ("dirtyvideo", "netu", "waaw", "hqq")) for link in host_links):
@@ -973,9 +1012,9 @@ class PornhoarderWebsite(BaseWebsite):
                 xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
                 return
             for link in host_links:
-                reason = self._hoster_unavailable_reason(link)
-                if reason:
-                    self.logger.warning("[PornHoarder] Hoster unavailable for %s: %s", link[:100], reason)
+                unavail_reason = self._hoster_unavailable_reason(link)
+                if unavail_reason:
+                    self.logger.warning("[PornHoarder] Hoster unavailable for %s: %s", link[:100], unavail_reason)
                     self.notify_error("Hoster file expired or deleted")
                     xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
                     return

@@ -260,30 +260,32 @@ class PornoBae(BaseWebsite):
         if not page_html:
             return None
 
-        # 1. Look for iframes
-        iframes = re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)["\']', page_html, re.IGNORECASE)
-        for iframe in iframes:
-            if "adtng" in iframe or "doubleclick" in iframe:
-                continue
-            embed_url = html.unescape(iframe).strip()
-            try:
-                from resources.lib.resolvers import resolver
-                stream_url, play_headers = resolver.resolve(embed_url, referer=url)
-                if stream_url:
-                    ext = "m3u8" if ".m3u8" in stream_url else "mp4"
-                    return {"url": stream_url, "headers": play_headers or {}, "extension": ext}
-            except Exception:
-                pass
+        from resources.lib.host_links import extract_host_links
+        from resources.lib.resolvers import resolver
 
-        # 2. Try general resolver for whole page
-        try:
-            from resources.lib.resolvers import resolver
-            res = resolver.resolve_first_working(page_html, referer=url)
-            if res and isinstance(res, tuple) and res[0]:
-                ext = "m3u8" if ".m3u8" in res[0] else "mp4"
-                return {"url": res[0], "headers": res[1] or {}, "extension": ext}
-        except Exception:
-            pass
+        mirrors = []
+        seen = set()
+        candidates = re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)["\']', page_html, re.IGNORECASE)
+        candidates.extend(extract_host_links(page_html))
+        for raw in candidates:
+            embed_url = html.unescape(raw).strip()
+            if embed_url.startswith("//"):
+                embed_url = "https:" + embed_url
+            if not embed_url.startswith(("http://", "https://")):
+                continue
+            if "adtng" in embed_url or "doubleclick" in embed_url:
+                continue
+            if embed_url not in seen:
+                seen.add(embed_url)
+                mirrors.append(embed_url)
+
+        if mirrors:
+            stream_url, play_headers, _ = resolver.resolve_first_working(
+                mirrors, referer=url, addon=self.addon
+            )
+            if stream_url:
+                ext = "m3u8" if ".m3u8" in stream_url else "mp4"
+                return {"url": stream_url, "headers": play_headers or {}, "extension": ext}
 
         return None
 

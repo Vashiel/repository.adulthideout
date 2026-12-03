@@ -43,17 +43,22 @@ def clean_package_directory(path):
     os.makedirs(path)
 
 
+def package_files(source):
+    for base, dirs, files in os.walk(source):
+        dirs[:] = sorted(directory for directory in dirs if directory not in SKIP_DIRS)
+        for filename in sorted(files):
+            if filename.endswith((".pyc", ".pyo")):
+                continue
+            path = os.path.join(base, filename)
+            relative = os.path.relpath(path, source).replace(os.sep, "/")
+            yield path, relative
+
+
 def zip_addon(addon_id, source, version, destination):
     archive = os.path.join(destination, "{}-{}.zip".format(addon_id, version))
     with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as bundle:
-        for base, dirs, files in os.walk(source):
-            dirs[:] = sorted(directory for directory in dirs if directory not in SKIP_DIRS)
-            for filename in sorted(files):
-                if filename.endswith((".pyc", ".pyo")):
-                    continue
-                path = os.path.join(base, filename)
-                relative = os.path.relpath(path, source).replace(os.sep, "/")
-                bundle.write(path, "{}/{}".format(addon_id, relative))
+        for path, relative in package_files(source):
+            bundle.write(path, "{}/{}".format(addon_id, relative))
     return archive
 
 

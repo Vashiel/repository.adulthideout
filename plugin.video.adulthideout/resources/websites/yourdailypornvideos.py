@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 import re
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 
@@ -15,6 +16,9 @@ from resources.lib.kvs_tube import KVSTubeWebsite
 from resources.lib.proxy_utils import PlaybackGuard, ProxyController
 from resources.lib.resolvers import resolver
 from resources.lib.thumb_proxy import build_thumb_url
+
+_SEARCH_SITEMAP_CACHE = {"ts": 0.0, "sitemaps": [], "items": {}}
+_CACHE_TTL = 600.0
 
 
 class YourDailyPornVideos(KVSTubeWebsite):
@@ -105,9 +109,65 @@ class YourDailyPornVideos(KVSTubeWebsite):
             items[url] = (entry.findtext("{*}lastmod") or "", title, url, image)
         return sorted(items.values(), key=lambda item: item[0], reverse=True)
 
+    def _cached_post_sitemaps(self):
+        now = time.monotonic()
+        if _SEARCH_SITEMAP_CACHE["sitemaps"] and (now - _SEARCH_SITEMAP_CACHE["ts"]) < _CACHE_TTL:
+            return list(_SEARCH_SITEMAP_CACHE["sitemaps"])
+        sitemaps = self._post_sitemaps()
+        if sitemaps:
+            _SEARCH_SITEMAP_CACHE["sitemaps"] = sitemaps
+            _SEARCH_SITEMAP_CACHE["ts"] = now
+        return sitemaps
+
+    def _cached_sitemap_items(self, sitemap_url):
+        now = time.monotonic()
+        cached = _SEARCH_SITEMAP_CACHE["items"].get(sitemap_url)
+        if cached and (now - cached[0]) < _CACHE_TTL:
+            return cached[1]
+        sitemap = self._load_sitemap(sitemap_url)
+        items = self._sitemap_items(sitemap) if sitemap is not None else []
+        _SEARCH_SITEMAP_CACHE["items"][sitemap_url] = (now, items)
+        return items
+
+    def _search_sitemaps(self, query, page=1, max_sitemaps=12):
+        tokens = re.findall(r"\w+", (query or "").lower())
+        if not tokens:
+            return [], False
+        matches = []
+        seen = set()
+        limit = page * self.sitemap_page_size + 1
+        for sm_url in self._cached_post_sitemaps()[:max_sitemaps]:
+            for _, title, video_url, image in self._cached_sitemap_items(sm_url):
+                if video_url in seen:
+                    continue
+                if all(tok in title.lower() for tok in tokens):
+                    seen.add(video_url)
+                    matches.append((title, video_url, image))
+                    if len(matches) >= limit:
+                        start = (page - 1) * self.sitemap_page_size
+                        return matches[start:start + self.sitemap_page_size], True
+        start = (page - 1) * self.sitemap_page_size
+        return matches[start:start + self.sitemap_page_size], len(matches) > start + self.sitemap_page_size
+
     def process_content(self, url, page=1):
         if not url or url == "BOOTSTRAP":
             url = self.base_url
+        query_val = (urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("s") or [""])[0].strip()
+        if query_val:
+            context_menu = self._context_menu(self.base_url)
+            matches, has_next = self._search_sitemaps(query_val, page=page)
+            if not matches:
+                self.notify_error("No YourDailyPornVideos videos found")
+                return self.end_directory("videos")
+            for title, video_url, image in matches:
+                thumb = build_thumb_url(image, referer=self.base_url) if image.startswith("https://") else self.icon
+                self.add_link(title, video_url, 4, thumb, self.fanart, context_menu=context_menu,
+                              info_labels={"title": title, "plot": title})
+            if has_next:
+                self.add_dir("Next Page", url, 2, self.icons.get("default", self.icon),
+                             context_menu=context_menu, page=page + 1)
+            return self.end_directory("videos")
+
         home = self._is_top_listing(url)
         if not home and self._post_sitemap_number(url) is None:
             return super().process_content(url, page=page)
@@ -188,7 +248,7 @@ class YourDailyPornVideos(KVSTubeWebsite):
         values.extend(re.findall(r'''https?://[^"'< >\s]+''', content or "", re.IGNORECASE))
         for value in values:
             clean = urllib.parse.urljoin(self.base_url, value.replace("&amp;", "&").strip())
-            if resolver.resolver_entry_for_url(clean) and clean not in mirrors:
+            if resolver.resolver_entry_for_embed(clean) and clean not in mirrors:
                 mirrors.append(clean)
         return mirrors
 

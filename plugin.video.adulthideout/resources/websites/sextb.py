@@ -566,7 +566,7 @@ class Sextb(BaseWebsite):
             self.logger.info(f"[sextb] Decrypted iframe URL: {iframe_url}")
              
             try:
-                res_url, headers = resolver.resolve(iframe_url, referer=target_url)
+                res_url, headers = resolver.resolve(iframe_url, referer=target_url, addon=self.addon)
                 if res_url and not res_url.startswith("http://localhost") and not "ERROR" in res_url:
                     parts = res_url.split('|')
                     direct_url = parts[0]
@@ -575,7 +575,11 @@ class Sextb(BaseWebsite):
                         extra_headers = dict(urllib.parse.parse_qsl(parts[1]))
                         url_headers.update(extra_headers)
                     ext = "m3u8" if ".m3u8" in direct_url else "mp4"
-                    if resolver.resolver_preflight_enabled(self.addon):
+                    key = resolver.resolver_key_for_embed(iframe_url)
+                    if not key and direct_url == iframe_url.split('|')[0]:
+                        if not resolver.probe_resolved_stream(direct_url, url_headers):
+                            continue
+                    elif key not in resolver.SKIP_PREFLIGHT_KEYS and resolver.resolver_preflight_enabled(self.addon):
                         if not resolver.probe_resolved_stream(direct_url, url_headers):
                             self.logger.warning(
                                 f"[sextb] Resolver server {name} failed stream preflight; trying next server"

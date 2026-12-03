@@ -14,7 +14,7 @@ class ResolverWordPressTube(WordPressApiTube):
         # Lazy-loaded players keep the real address in data-lazy-src and "about:blank" in src.
         for value in re.findall(r'<iframe\b[^>]+(?:data-lazy-src|src)=["\']([^"\']+)', page_html or "", re.IGNORECASE):
             iframe_url = self._absolute(value, url)
-            if resolver.resolver_entry_for_url(iframe_url) and iframe_url not in mirrors:
+            if resolver.resolver_key_for_embed(iframe_url) and iframe_url not in mirrors:
                 mirrors.append(iframe_url)
         stream_url, headers, _ = resolver.resolve_first_working(
             mirrors,

@@ -10,6 +10,7 @@ import urllib.request
 import requests
 
 CORE_ENDPOINT = "http://127.0.0.1:8191/v1"
+_LOCAL_PROXIES = {"http": None, "https": None}
 _IPV4_LOCK = threading.Lock()
 
 
@@ -34,6 +35,20 @@ def _log(logger, level, message):
     log_fn = getattr(logger, level, None)
     if callable(log_fn):
         log_fn(message)
+
+
+def _is_core_challenge(resp):
+    try:
+        data = resp.json() or {}
+    except Exception:
+        return False
+    msg = str(data.get("message") or "").lower()
+    sol = data.get("solution") or {}
+    sol_status = int(sol.get("status") or 0)
+    sol_body = str(sol.get("response") or "")
+    if "cloudflare challenge not solved" in msg or ("challenge" in msg and sol_status in (0, 403, 429, 503)):
+        return True
+    return sol_status in (403, 429, 503) and ("_cf_chl_opt" in sol_body or "Just a moment" in sol_body)
 
 
 def fetch_text(
@@ -68,7 +83,7 @@ def fetch_text(
             # The Core sets the Cookie header itself; a caller's own cookies go in as a list.
             "cookies": _cookie_list(next((v for k, v in request_headers.items() if k.lower() == "cookie"), ""), url),
         }
-        resp = requests.post(CORE_ENDPOINT, json=req_body, timeout=max(3.0, float(timeout) + 1.5))
+        resp = requests.post(CORE_ENDPOINT, json=req_body, timeout=max(3.0, float(timeout) + 1.5), proxies=_LOCAL_PROXIES)
         if resp.status_code == 200:
             sol = resp.json().get("solution", {})
             body = sol.get("response", "")
@@ -86,6 +101,10 @@ def fetch_text(
                         pass
                 record(True)
                 return body
+        if _is_core_challenge(resp):
+            _log(logger, "warning", f"Core challenge unresolved for {url}; skipping duplicate fallback.")
+            record(False)
+            return None
         record(False)
     except Exception as exc:
         _log(logger, "debug", f"Core engine bypassed: {exc}")
@@ -158,7 +177,7 @@ def fetch_text_with_solution(url, headers=None, logger=None, timeout=120):
             "url": url,
             "maxTimeout": int(timeout * 1000),
         }
-        resp = requests.post(CORE_ENDPOINT, json=req_body, timeout=timeout + 5)
+        resp = requests.post(CORE_ENDPOINT, json=req_body, timeout=timeout + 5, proxies=_LOCAL_PROXIES)
         if resp.status_code == 200:
             sol = resp.json().get("solution", {})
             _log(logger, "info", f"Core {url}: HTTP {resp.status_code}, solution status {sol.get('status')}, len {len(sol.get('response') or '')}")
@@ -167,6 +186,9 @@ def fetch_text_with_solution(url, headers=None, logger=None, timeout=120):
                 return sol
         else:
             _log(logger, "info", f"Core {url}: HTTP {resp.status_code} from core endpoint")
+        if _is_core_challenge(resp):
+            _log(logger, "warning", f"Core challenge unresolved for {url}; skipping duplicate fallback.")
+            return None
     except Exception as exc:
         _log(logger, "info", f"Core {url}: {type(exc).__name__}: {exc}")
 
@@ -182,7 +204,7 @@ WARMUP_ENDPOINT = "http://127.0.0.1:8191/warmup"
 def get_warmup_status():
     """Query service.adulthideout.core for active Cloudflare/Turnstile warmup pool status."""
     try:
-        resp = requests.get(WARMUP_ENDPOINT, timeout=2.0)
+        resp = requests.get(WARMUP_ENDPOINT, timeout=2.0, proxies=_LOCAL_PROXIES)
         if resp.status_code == 200:
             return resp.json()
     except Exception:
@@ -196,7 +218,7 @@ def register_warmup_domain(domain, url=None):
         payload = {"domain": domain}
         if url:
             payload["url"] = url
-        resp = requests.post(f"{WARMUP_ENDPOINT}/register", json=payload, timeout=2.0)
+        resp = requests.post(f"{WARMUP_ENDPOINT}/register", json=payload, timeout=2.0, proxies=_LOCAL_PROXIES)
         return resp.status_code == 200
     except Exception:
         return False
@@ -206,7 +228,7 @@ def trigger_warmup(domain=None):
     """Trigger immediate background solving/warming of a domain or all registered domains."""
     try:
         payload = {"domain": domain} if domain else {}
-        resp = requests.post(f"{WARMUP_ENDPOINT}/trigger", json=payload, timeout=10.0)
+        resp = requests.post(f"{WARMUP_ENDPOINT}/trigger", json=payload, timeout=10.0, proxies=_LOCAL_PROXIES)
         return resp.status_code == 200
     except Exception:
         return False

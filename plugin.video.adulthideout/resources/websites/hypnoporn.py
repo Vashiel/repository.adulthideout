@@ -142,26 +142,14 @@ class HypnoPorn(BaseWebsite):
         mirrors = []
         for value in re.findall(r'<iframe\b[^>]+\bsrc=["\']([^"\']+)["\']', content or "", re.IGNORECASE):
             target = self._absolute(value, url)
-            if resolver.resolver_entry_for_url(target) and target not in mirrors:
+            if resolver.resolver_key_for_embed(target) and target not in mirrors:
                 mirrors.append(target)
-        for mirror in resolver.sort_urls_by_resolver_preference(mirrors, self.addon):
-            if not resolver.is_resolver_enabled(mirror, self.addon):
-                continue
-            stream_url, stream_headers = resolver.resolve(mirror, referer=url, headers=self._headers(url))
-            if not stream_url or not stream_url.startswith("http"):
-                continue
-            try:
-                headers = dict(stream_headers or {})
-                headers.setdefault("User-Agent", self.ua)
-                headers["Range"] = "bytes=0-1023"
-                probe = self.session.get(stream_url, headers=headers, timeout=18, stream=True)
-                usable = probe.status_code in (200, 206)
-                probe.close()
-                if usable:
-                    return stream_url, stream_headers or {}, mirror
-            except Exception as exc:
-                self.logger.warning("HypnoPorn mirror probe failed for %s: %s", mirror, exc)
-        return "", {}, ""
+        return resolver.resolve_first_working(
+            mirrors,
+            referer=url,
+            headers=self._headers(url),
+            addon=self.addon,
+        )
 
     def resolve_recording_stream(self, url):
         stream_url, headers, _ = self._resolve_mirrors(url)

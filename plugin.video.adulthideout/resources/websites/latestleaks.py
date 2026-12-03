@@ -29,9 +29,6 @@ class LatestLeaks(BaseWebsite):
             response = self.session.get(url, headers=self._headers(referer), timeout=20)
             if self.catalog_forbidden(response):
                 return ""
-            if response.headers.get("cf-mitigated", "").lower() == "challenge":
-                self.logger.warning("LatestLeaks returned a Cloudflare challenge (HTTP %s)", response.status_code)
-                return ""
             if response.status_code == 200:
                 return response.text
         except Exception:
@@ -64,9 +61,13 @@ class LatestLeaks(BaseWebsite):
     def process_content(self, url, page=1, **kwargs):
         if not url or url == "BOOTSTRAP":
             url = self.base_url
+        content = self._get(self.get_page_url(url, page))
+        if not content:
+            self.notify_error("Could not load LatestLeaks")
+            self.end_directory("videos")
+            return
         if page == 1:
             self.add_dir("[COLOR blue]Search[/COLOR]", "", 5, self.icons["search"])
-        content = self._get(self.get_page_url(url, page))
         videos = self._videos(content)
         for title, video_url, thumb, info in videos:
             self.add_link(title, video_url, 4, thumb, self.fanart, info_labels=info)
@@ -88,7 +89,7 @@ class LatestLeaks(BaseWebsite):
         links, seen = [], set()
         for iframe_src in re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)["\']', content, re.I):
             clean_url = html.unescape(iframe_src).strip()
-            if clean_url not in seen and resolver.resolver_entry_for_url(clean_url):
+            if clean_url not in seen and resolver.resolver_entry_for_embed(clean_url):
                 seen.add(clean_url)
                 links.append(clean_url)
 

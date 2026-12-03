@@ -609,12 +609,12 @@ class AllPornStream(BaseWebsite):
                 links.append(url)
 
         for url in re.findall(
-            r'(https?://(?:streamtape|doodstream|dood\.|dooood|miiixdrop|mixdrop|m1xdrop|voe\.sx|lulustream|lulu|mydaddy\.cc)[^\s"\'<>\\]+)',
+            r'(https?://[^\s"\'<>\\]+)',
             text,
             re.IGNORECASE,
         ):
             url = re.sub(r"\s+", "", html.unescape(url).replace("\\/", "/")).strip()
-            if url and re.search(r"/[a-z]/|/embed-|/video/|/e/|/v/|/d/|/f/", url, re.IGNORECASE) and url not in seen:
+            if url and resolver.resolver_key_for_embed(url) and re.search(r"/[a-z]/|/embed-|/video/|/e/|/v/|/d/|/f/", url, re.IGNORECASE) and url not in seen:
                 seen.add(url)
                 links.append(url)
 

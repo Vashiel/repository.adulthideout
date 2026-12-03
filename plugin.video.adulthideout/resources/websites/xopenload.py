@@ -24,7 +24,7 @@ class XopenloadWebsite(BaseWebsite):
     """
 
     # Preferred host order (first match wins for auto-play)
-    HOST_PRIORITY = ["mixdrop", "streamtape", "doodstream", "voe.sx", "lulustream"]
+    HOST_PRIORITY = ["mixdrop", "streamtape", "doodstream", "voe", "lulustream"]
 
     SORT_OPTIONS = ["Latest", "Most Viewed", "Most Rating"]
     SORT_PATHS = {
@@ -330,7 +330,7 @@ class XopenloadWebsite(BaseWebsite):
         seen = set()
 
         for url in extract_host_links(page_html):
-            if resolver.resolver_entry_for_url(url):
+            if resolver.resolver_key_for_embed(url):
                 seen.add(url)
                 links.append(url)
 
@@ -351,25 +351,15 @@ class XopenloadWebsite(BaseWebsite):
                 links.append(url)
 
         # Tertiary: any remaining hoster URLs in page
-        for url in re.findall(
-            r'(https?://(?:mixdrop|streamtape|doodstream|dood\.|voe\.sx|lulustream)[^\s"\'<>]+)',
-            page_html,
-            re.IGNORECASE,
-        ):
+        for url in re.findall(r'(https?://[^\s"\'<>]+)', page_html, re.IGNORECASE):
             url = html.unescape(url).strip()
-            if url not in seen and "deleted" not in url.lower() and "api" not in url.lower():
+            if url not in seen and "deleted" not in url.lower() and "api" not in url.lower() and resolver.resolver_key_for_embed(url):
                 seen.add(url)
                 links.append(url)
 
         # Sort by priority
-        def priority(u):
-            u_lower = u.lower()
-            for i, host in enumerate(self.HOST_PRIORITY):
-                if host in u_lower:
-                    return i
-            return len(self.HOST_PRIORITY)
-
-        links.sort(key=priority)
+        addon = getattr(self, "addon", None)
+        links.sort(key=lambda u: resolver.resolver_sort_key_for_url(u, addon=addon, site_priority=self.HOST_PRIORITY))
         return links
 
     def resolve_recording_stream(self, url):
@@ -393,6 +383,7 @@ class XopenloadWebsite(BaseWebsite):
             referer=url,
             headers={"User-Agent": self.ua, "Referer": url},
             addon=self.addon,
+            site_priority=self.HOST_PRIORITY,
         )
         if stream_url:
             ext = "m3u8" if ".m3u8" in stream_url.lower() else "mp4"
@@ -432,6 +423,12 @@ class XopenloadWebsite(BaseWebsite):
         if ".m3u8" in stream_url:
             list_item.setMimeType("application/vnd.apple.mpegurl")
             list_item.setContentLookup(False)
+        if play_url.startswith("http://127.0.0.1:"):
+            try:
+                from resources.lib.resolvers import local_hls_proxy
+                local_hls_proxy.attach_playback_guard(play_url)
+            except Exception:
+                pass
         xbmcplugin.setResolvedUrl(self.addon_handle, True, list_item)
 
     def _append_headers(self, url, headers):

@@ -47,7 +47,7 @@ RESOLVERS = [
         "key": "vsonic",
         "setting": "resolver_enable_vsonic",
         "module": "vsonic_resolver",
-        "hosts": ("vsonic.click", "vsonic"),
+        "hosts": ("vsonic.click", "vsonic", "vixeo.io"),
     },
     {
         "key": "hglink",
@@ -84,7 +84,7 @@ RESOLVERS = [
         "setting": "resolver_enable_doodstream",
         "module": "doodstream_resolver",
         "hosts": (
-            "dood", "dooood", "dsvplay", "ds2play", "myvidplay", "playmogo.com", "vide0.net",
+            "dood", "dooood", "dsvplay", "ds2play", "myvidplay", "playmogo.com", "vide0.net", "vidply.com",
             "dood.stream", "dood.li", "doodstream.link", "doodstream.co",
             "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com",
         ),
@@ -150,7 +150,7 @@ RESOLVERS = [
         "key": "lulustream",
         "setting": "resolver_enable_lulustream",
         "module": "lulustream_resolver",
-        "hosts": ("lulu", "lulustream", "luluvdo", "lplaygo.com", "lplaygo"),
+        "hosts": ("lulu", "lulustream", "luluvdo", "lplaygo.com", "lplaygo", "xxvideoss.net"),
     },
     {
         "key": "vtube",
@@ -197,6 +197,24 @@ RESOLVERS = [
         "module": "txxxembed_resolver",
         "hosts": ("videohotmovs.com", "videopornl.com", "pornl.com"),
     },
+    {
+        "key": "streamcash",
+        "setting": "",
+        "module": "streamcash_resolver",
+        "hosts": ("streamcash.to", "streamcash"),
+    },
+    {
+        "key": "xtremestream",
+        "setting": "",
+        "module": "xtremestream_resolver",
+        "hosts": ("xtremestream.xyz", "xtremestream"),
+    },
+    {
+        "key": "pornflicks",
+        "setting": "",
+        "module": "pornflicks_resolver",
+        "hosts": ("pornflicks.tv", "oisauh.co"),
+    },
 ]
 
 PREFERRED_KEYS = [
@@ -220,6 +238,36 @@ PREFERRED_KEYS = [
     "vsonic",
 ]
 
+SKIP_PREFLIGHT_KEYS = ("veev", "lulustream", "88z")
+
+_PREFERRED_ALIASES = {
+    "": None,
+    "default": None,
+    "hglink": "hglink",
+    "dood": "doodstream",
+    "doodstream": "doodstream",
+    "streamtape": "streamtape",
+    "turboplayers": "turboplayers",
+    "vidhide": "vidhide",
+    "voe": "voe",
+    "voe.sx": "voe",
+    "mixdrop": "mixdrop",
+    "lulu": "lulustream",
+    "lulustream": "lulustream",
+    "vtube": "vtube",
+    "vidello": "vidello",
+    "netu": "dirtyvideo",
+    "dirtyvideo": "dirtyvideo",
+    "waaw": "dirtyvideo",
+    "hqq": "dirtyvideo",
+    "mydaddy": "mydaddy",
+    "88z": "88z",
+    "tubexplayer": "tubexplayer",
+    "watchstreamhd": "watchstreamhd",
+    "bigwarp": "bigwarp",
+    "vsonic": "vsonic",
+}
+
 
 def _addon():
     try:
@@ -242,13 +290,25 @@ def _setting_bool(addon, setting_id, default=True):
 
 def _preferred_key(addon=None):
     addon = addon or _addon()
+    raw = ""
+    if addon:
+        try:
+            raw = str(addon.getSetting("resolver_preferred") or "").strip()
+        except Exception:
+            raw = ""
+    if not raw:
+        return None
     try:
-        index = int(addon.getSetting("resolver_preferred") or "0") if addon else 0
-    except Exception:
-        index = 0
-    if 0 <= index < len(PREFERRED_KEYS):
-        return PREFERRED_KEYS[index]
-    return None
+        index = int(raw)
+        if 0 <= index < len(PREFERRED_KEYS):
+            return PREFERRED_KEYS[index]
+        return None
+    except (TypeError, ValueError):
+        pass
+    lowered = raw.lower()
+    if lowered in _PREFERRED_ALIASES:
+        return _PREFERRED_ALIASES[lowered]
+    return resolver_key_for_label(raw) or None
 
 
 def _hostname(url):
@@ -284,16 +344,79 @@ def resolver_key_for_url(url):
     return entry["key"] if entry else ""
 
 
-def is_resolver_enabled(url, addon=None):
-    entry = resolver_entry_for_url(url)
+def resolver_entry_for_embed(url):
+    """Classify a discovered player link by its hostname, not its path or query."""
+    try:
+        parts = urllib.parse.urlsplit(url or "")
+        host = (parts.hostname or "").lower()
+    except ValueError:
+        return None
+    if parts.scheme not in ("http", "https") or not host:
+        return None
+    for entry in RESOLVERS:
+        for host_key in entry["hosts"]:
+            hk = host_key.lower()
+            if hk == host or host.endswith("." + hk) or hk in host:
+                return entry
+    return None
+
+
+def resolver_key_for_embed(url):
+    """Classify a discovered player link by its hostname, not its path or query."""
+    entry = resolver_entry_for_embed(url)
+    return entry["key"] if entry else ""
+
+
+def resolver_entry_for_key(key):
+    key = (key or "").strip().lower()
+    if not key:
+        return None
+    for entry in RESOLVERS:
+        if entry["key"].lower() == key:
+            return entry
+    return None
+
+
+def resolver_key_for_label(label):
+    token = (label or "").strip().lower()
+    if not token:
+        return ""
+    if token in _PREFERRED_ALIASES:
+        return _PREFERRED_ALIASES[token] or ""
+    entry = resolver_entry_for_key(token)
+    if entry:
+        return entry["key"]
+    for entry in RESOLVERS:
+        for host_key in entry["hosts"]:
+            hk = host_key.lower()
+            if hk == token or token in hk or hk in token:
+                return entry["key"]
+    return ""
+
+
+def is_resolver_key_enabled(key, addon=None):
+    if not key:
+        return True
+    entry = resolver_entry_for_key(key)
     if not entry:
         return True
     return _setting_bool(addon or _addon(), entry.get("setting"), True)
 
 
-def resolver_sort_key_for_url(url, addon=None):
+def is_resolver_enabled(url, addon=None):
+    entry = resolver_entry_for_embed(url)
+    if entry is None and "://" not in str(url or ""):
+        entry = resolver_entry_for_key(url) or resolver_entry_for_url(url)
+    if not entry:
+        return True
+    return _setting_bool(addon or _addon(), entry.get("setting"), True)
+
+
+def resolver_sort_key_for_key(key, addon=None, site_priority=None):
     addon = addon or _addon()
-    entry = resolver_entry_for_url(url)
+    if not key:
+        return 1000
+    entry = resolver_entry_for_key(key)
     if not entry:
         return 1000
     if not _setting_bool(addon, entry.get("setting"), True):
@@ -301,16 +424,66 @@ def resolver_sort_key_for_url(url, addon=None):
     preferred = _preferred_key(addon)
     if preferred and entry["key"] == preferred:
         return -1
+    if site_priority:
+        normalized = []
+        for item in site_priority:
+            norm = resolver_key_for_label(item) or str(item).strip().lower()
+            if norm not in normalized:
+                normalized.append(norm)
+        if entry["key"] in normalized:
+            return 100 + normalized.index(entry["key"])
+        return 500
     return 100
 
 
-def sort_urls_by_resolver_preference(urls, addon=None):
+def resolver_sort_key_for_url(url, addon=None, site_priority=None):
+    key = resolver_key_for_embed(url)
+    if not key and "://" not in str(url or ""):
+        key = resolver_key_for_label(url)
+    return resolver_sort_key_for_key(key, addon=addon, site_priority=site_priority)
+
+
+def sort_urls_by_resolver_preference(urls, addon=None, site_priority=None):
     addon = addon or _addon()
-    return sorted(urls, key=lambda item: resolver_sort_key_for_url(item, addon))
+    return sorted(
+        urls,
+        key=lambda item: resolver_sort_key_for_url(item, addon=addon, site_priority=site_priority),
+    )
+
+
+def prepare_candidate_urls(urls, addon=None, site_priority=None, only_known=False):
+    if isinstance(urls, (str, bytes)):
+        xbmc.log("[AdultHideout][resolver] prepare_candidate_urls received str/bytes instead of list", xbmc.LOGWARNING)
+        return []
+    addon = addon or _addon()
+    deduped = []
+    seen = set()
+    for raw in urls or []:
+        if not isinstance(raw, str):
+            continue
+        candidate = raw.strip()
+        if not candidate.startswith(("http://", "https://")) or candidate in seen:
+            continue
+        if only_known and not resolver_key_for_embed(candidate):
+            continue
+        if not is_resolver_enabled(candidate, addon):
+            continue
+        seen.add(candidate)
+        deduped.append(candidate)
+    return sort_urls_by_resolver_preference(deduped, addon=addon, site_priority=site_priority)
 
 
 def resolver_preflight_enabled(addon=None):
     return _setting_bool(addon or _addon(), "resolver_preflight", True)
+
+
+def _urlopen(req, timeout):
+    url = req.full_url if hasattr(req, "full_url") else str(req)
+    host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    if host in ("127.0.0.1", "localhost", "::1"):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
 
 
 def probe_resolved_stream(url, headers=None, timeout=7):
@@ -342,7 +515,7 @@ def probe_resolved_stream(url, headers=None, timeout=7):
     start = time.time()
     try:
         req = urllib.request.Request(direct_url, headers=request_headers)
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with _urlopen(req, timeout=timeout) as response:
             status = response.getcode() or 200
             content_type = response.headers.get("Content-Type", "").lower()
             chunk = response.read(65536)
@@ -377,9 +550,19 @@ def probe_resolved_stream(url, headers=None, timeout=7):
             return False
         sample = chunk.lstrip().lower()
         looks_like_error_document = (
-            "text/html" in content_type
-            or "application/json" in content_type
+            content_type.startswith("image/")
+            or any(
+                bad in content_type
+                for bad in ("text/html", "application/json", "text/xml", "application/xml", "text/css", "javascript")
+            )
             or ("text/plain" in content_type and sample.startswith((b"<", b"{", b"[")))
+            or (
+                not is_hls
+                and (
+                    sample.startswith((b"<!doctype html", b"<html", b"<?xml", b"gif89a", b"gif87a", b"\x89png\r\n"))
+                    or len(chunk) < 64
+                )
+            )
         )
         if not is_hls and looks_like_error_document:
             xbmc.log(
@@ -408,116 +591,142 @@ def probe_resolved_stream(url, headers=None, timeout=7):
     return False
 
 
-def resolve_first_working(urls, referer="", headers=None, addon=None):
+def resolve_first_working(urls, referer="", headers=None, addon=None, site_priority=None, only_known=False):
     """Resolve preferred enabled mirrors until one passes the optional probe."""
-    addon = addon or _addon()
-    urls = list(urls or [])
-    if not urls:
+    if isinstance(urls, (str, bytes)):
+        xbmc.log("[AdultHideout][resolver] resolve_first_working received str/bytes instead of list", xbmc.LOGWARNING)
         return "", {}, ""
 
-    # 1. Turbo Parallel Resolving via AdultHideout Core (Race-to-Play in < 500ms)
-    try:
-        import json
-        import urllib.request
-        payload = json.dumps({
-            "urls": urls,
-            "referer": referer or "",
-            "timeout_ms": 6000,
-            "probe_stream": resolver_preflight_enabled(addon)
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "http://127.0.0.1:8191/resolve",
-            data=payload,
-            headers={"Content-Type": "application/json"}
-        )
-        with urllib.request.urlopen(req, timeout=7) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            resolved_stream = data.get("stream_url")
-            if data.get("status") == "ok" and resolved_stream and str(resolved_stream).strip().startswith(("http://", "https://", "//")):
-                stream_url = html.unescape(str(resolved_stream).strip())
-                if stream_url.startswith("//"):
-                    stream_url = "https:" + stream_url
-                stream_headers = data.get("headers") or {}
-                winner_candidate = data.get("candidate_url") or urls[0]
-                xbmc.log(
-                    "[AdultHideout][resolver] Core Race-to-Play WON in {}ms ({}) for {}".format(
-                        data.get("elapsed_ms", 0), data.get("hoster", "unknown"), winner_candidate
-                    ),
-                    xbmc.LOGINFO,
-                )
-                return stream_url, stream_headers, winner_candidate
-    except Exception as exc:
-        xbmc.log("[AdultHideout][resolver] Core parallel resolve skipped/failed: {}".format(exc), xbmc.LOGDEBUG)
+    addon = addon or _addon()
+    candidates = prepare_candidate_urls(urls, addon=addon, site_priority=site_priority, only_known=only_known)
+    if not candidates:
+        return "", {}, ""
 
-    # 2. Fallback to sequential Python resolvers
-    for candidate in sort_urls_by_resolver_preference(urls or [], addon):
-        if not is_resolver_enabled(candidate, addon):
-            continue
-        try:
-            result = resolve(candidate, referer=referer, headers=headers)
-            if isinstance(result, tuple):
-                stream_url, stream_headers = result
-            else:
-                stream_url, stream_headers = result, {}
-            if not stream_url or not str(stream_url).startswith("http"):
-                continue
-            if resolver_key_for_url(candidate) in ("veev", "lulustream"):
-                # Veev and LuluStream issue short-lived playback URLs; probing them first can
-                # consume or invalidate the URL before Kodi opens the player.
+    preferred = _preferred_key(addon)
+    if preferred and is_resolver_key_enabled(preferred, addon):
+        tier1 = [u for u in candidates if resolver_key_for_embed(u) == preferred]
+        tier2 = [u for u in candidates if resolver_key_for_embed(u) != preferred]
+        tiers = [t for t in (tier1, tier2) if t]
+    else:
+        tiers = [candidates]
+
+    preflight = resolver_preflight_enabled(addon)
+    core_unreachable = False
+
+    for tier in tiers:
+        # 1. Turbo Parallel Resolving via AdultHideout Core (Race-to-Play in < 500ms)
+        if not core_unreachable:
+            try:
+                import json
+                payload = json.dumps({
+                    "urls": tier,
+                    "referer": referer or "",
+                    "timeout_ms": 6000,
+                    "probe_stream": preflight,
+                }).encode("utf-8")
+                req = urllib.request.Request(
+                    "http://127.0.0.1:8191/resolve",
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                )
+                with _urlopen(req, timeout=7) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    resolved_stream = data.get("stream_url")
+                    if data.get("status") == "ok" and resolved_stream and str(resolved_stream).strip().startswith(("http://", "https://", "//")):
+                        stream_url = html.unescape(str(resolved_stream).strip())
+                        if stream_url.startswith("//"):
+                            stream_url = "https:" + stream_url
+                        stream_headers = data.get("headers") or {}
+                        winner_candidate = data.get("candidate_url") or tier[0]
+                        if is_resolver_enabled(winner_candidate, addon):
+                            if not resolver_key_for_embed(winner_candidate) and preflight:
+                                if not probe_resolved_stream(stream_url, stream_headers):
+                                    winner_candidate = ""
+                            if winner_candidate:
+                                xbmc.log(
+                                    "[AdultHideout][resolver] Core Race-to-Play WON in {}ms ({}) for {}".format(
+                                        data.get("elapsed_ms", 0), data.get("hoster", "unknown"), winner_candidate
+                                    ),
+                                    xbmc.LOGINFO,
+                                )
+                                return stream_url, stream_headers, winner_candidate
+            except (urllib.error.URLError, OSError) as exc:
+                core_unreachable = True
+                xbmc.log("[AdultHideout][resolver] Core parallel resolve skipped/failed: {}".format(exc), xbmc.LOGDEBUG)
+            except Exception as exc:
+                xbmc.log("[AdultHideout][resolver] Core parallel resolve skipped/failed: {}".format(exc), xbmc.LOGDEBUG)
+
+        # 2. Fallback to sequential Python resolvers
+        for candidate in tier:
+            try:
+                try:
+                    result = resolve(candidate, referer=referer, headers=headers, addon=addon, use_core=False)
+                except TypeError:
+                    result = resolve(candidate, referer=referer, headers=headers)
+                if isinstance(result, tuple):
+                    stream_url, stream_headers = result
+                else:
+                    stream_url, stream_headers = result, {}
+                if not stream_url or not str(stream_url).startswith("http"):
+                    continue
+                key = resolver_key_for_embed(candidate)
+                if not key and str(stream_url).split("|", 1)[0] == candidate.split("|", 1)[0]:
+                    if not probe_resolved_stream(stream_url, stream_headers):
+                        continue
+                elif key not in SKIP_PREFLIGHT_KEYS and preflight:
+                    if not probe_resolved_stream(stream_url, stream_headers):
+                        continue
                 return stream_url, stream_headers or {}, candidate
-            if resolver_preflight_enabled(addon) and not probe_resolved_stream(stream_url, stream_headers):
-                continue
-            return stream_url, stream_headers or {}, candidate
-        except Exception as exc:
-            xbmc.log("[AdultHideout][resolver] Mirror failed for {}: {}".format(candidate, exc), xbmc.LOGWARNING)
+            except Exception as exc:
+                xbmc.log("[AdultHideout][resolver] Mirror failed for {}: {}".format(candidate, exc), xbmc.LOGWARNING)
     return "", {}, ""
 
 
-def resolve(url, referer="", headers=None):
+def resolve(url, referer="", headers=None, addon=None, use_core=True):
     xbmc.log("[AdultHideout][resolver] Input: {}".format(url), xbmc.LOGINFO)
 
-    # Fast-path: try AdultHideout Core zero-browser resolver
-    try:
-        import json
-        import urllib.request
-        payload = json.dumps({
-            "urls": [url],
-            "referer": referer or "",
-            "timeout_ms": 5000,
-            "probe_stream": False
-        }).encode("utf-8")
-        req = urllib.request.Request(
-            "http://127.0.0.1:8191/resolve",
-            data=payload,
-            headers={"Content-Type": "application/json"}
+    entry = resolver_entry_for_embed(url) or resolver_entry_for_url(url)
+    if entry and not _setting_bool(addon or _addon(), entry.get("setting"), True):
+        xbmc.log(
+            "[AdultHideout][resolver] Resolver {} disabled in settings for {}".format(entry["key"], url),
+            xbmc.LOGINFO,
         )
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            resolved_stream = data.get("stream_url")
-            if data.get("status") == "ok" and resolved_stream and str(resolved_stream).strip().startswith(("http://", "https://", "//")):
-                # The Core copies links out of HTML as they stand; "&amp;" in a signed URL gets HTTP 403.
-                resolved_stream = html.unescape(str(resolved_stream).strip())
-                if resolved_stream.startswith("//"):
-                    resolved_stream = "https:" + resolved_stream
-                xbmc.log(
-                    "[AdultHideout][resolver] Core resolved in {}ms: {}".format(
-                        data.get("elapsed_ms", 0), resolved_stream
-                    ),
-                    xbmc.LOGINFO,
-                )
-                return resolved_stream, data.get("headers") or {}
-    except Exception:
-        pass
+        return "", {}
 
-    entry = resolver_entry_for_url(url)
-    if entry:
-        if not _setting_bool(_addon(), entry.get("setting"), True):
-            xbmc.log(
-                "[AdultHideout][resolver] Resolver {} disabled in settings for {}".format(entry["key"], url),
-                xbmc.LOGINFO,
+    # Fast-path: try AdultHideout Core zero-browser resolver
+    if use_core:
+        try:
+            import json
+            payload = json.dumps({
+                "urls": [url],
+                "referer": referer or "",
+                "timeout_ms": 5000,
+                "probe_stream": False
+            }).encode("utf-8")
+            req = urllib.request.Request(
+                "http://127.0.0.1:8191/resolve",
+                data=payload,
+                headers={"Content-Type": "application/json"}
             )
-            return "", {}
+            with _urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                resolved_stream = data.get("stream_url")
+                if data.get("status") == "ok" and resolved_stream and str(resolved_stream).strip().startswith(("http://", "https://", "//")):
+                    # The Core copies links out of HTML as they stand; "&amp;" in a signed URL gets HTTP 403.
+                    resolved_stream = html.unescape(str(resolved_stream).strip())
+                    if resolved_stream.startswith("//"):
+                        resolved_stream = "https:" + resolved_stream
+                    xbmc.log(
+                        "[AdultHideout][resolver] Core resolved in {}ms: {}".format(
+                            data.get("elapsed_ms", 0), resolved_stream
+                        ),
+                        xbmc.LOGINFO,
+                    )
+                    return resolved_stream, data.get("headers") or {}
+        except Exception:
+            pass
 
+    if entry:
         try:
             selected_module = importlib.import_module(
                 "resources.lib.resolvers.{}".format(entry["module"])

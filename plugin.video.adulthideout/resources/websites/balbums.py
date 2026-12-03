@@ -24,16 +24,16 @@ class BalbumsWebsite(BaseWebsite):
         super().__init__(
             name="balbums",
             base_url="https://findr.to",
-            search_url="https://findr.to/search?q={}&view=albums&albumPage=1",
+            search_url="https://findr.to/search?q={}&view=albums&provider=bunkr&albumPage=1",
             addon_handle=addon_handle,
             addon=addon,
         )
         self.sort_options = ["Latest", "Oldest", "Most Files"]
         self.sort_values = ["latest", "oldest", "files"]
         self.sort_paths = {
-            "Latest": "/search?q=video&view=albums&sort=latest&albumPage=1",
-            "Oldest": "/search?q=video&view=albums&sort=oldest&albumPage=1",
-            "Most Files": "/search?q=video&view=albums&sort=files&albumPage=1",
+            "Latest": "/search?q=video&view=albums&sort=latest&provider=bunkr&albumPage=1",
+            "Oldest": "/search?q=video&view=albums&sort=oldest&provider=bunkr&albumPage=1",
+            "Most Files": "/search?q=video&view=albums&sort=files&provider=bunkr&albumPage=1",
         }
         self.icon = os.path.join(self.addon.getAddonInfo("path"), "resources", "logos", "balbums.png")
         self._sign_cache = {}
@@ -101,7 +101,7 @@ class BalbumsWebsite(BaseWebsite):
 
     def add_basic_dirs(self):
         self.add_dir("[COLOR blue]Search[/COLOR]", "", 5, self.icons.get("search", self.icon), self.fanart)
-        self.add_dir("[COLOR yellow]Recent Releases[/COLOR]", "https://findr.to", 2, self.icon, self.fanart)
+        self.add_dir("[COLOR yellow]Recent Releases[/COLOR]", "https://findr.to/search?q=video&view=albums&sort=latest&provider=bunkr&albumPage=1", 2, self.icon, self.fanart)
 
     def _extract_findr_albums(self, content):
         """Extract albums list from Findr Next.js hydration payload or HTML."""
@@ -159,6 +159,11 @@ class BalbumsWebsite(BaseWebsite):
         for album in albums:
             album_url = album.get("original_url")
             if not album_url:
+                continue
+            provider = str(album.get("provider") or "").strip().lower()
+            if provider and provider != "bunkr":
+                continue
+            if not re.search(r"/a/[A-Za-z0-9_\-]+", urllib.parse.urlparse(album_url).path):
                 continue
             if album_url in seen:
                 continue

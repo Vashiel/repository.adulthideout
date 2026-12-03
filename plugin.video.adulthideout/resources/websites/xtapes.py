@@ -274,17 +274,17 @@ class Xtapes(BaseWebsite):
         for embed_url in embeds:
             if not resolver.is_resolver_enabled(embed_url, self.addon):
                 continue
-            key = resolver.resolver_key_for_url(embed_url)
+            key = resolver.resolver_key_for_embed(embed_url)
             if key == "88z":
                 stream_url, headers = eightyeightz_resolver.resolve(embed_url, referer=url, headers=req_headers)
             elif key == "hglink":
                 stream_url, headers = hglink_resolver.resolve(embed_url, referer=url, headers=req_headers)
             else:
-                stream_url, headers = resolver.resolve(embed_url, referer=url, headers=req_headers)
+                stream_url, headers = resolver.resolve(embed_url, referer=url, headers=req_headers, addon=self.addon)
 
             if not stream_url or not stream_url.startswith("http"):
                 continue
-            if key not in ("88z",) and resolver.resolver_preflight_enabled(self.addon):
+            if key not in resolver.SKIP_PREFLIGHT_KEYS and resolver.resolver_preflight_enabled(self.addon):
                 if not resolver.probe_resolved_stream(stream_url, headers):
                     continue
 

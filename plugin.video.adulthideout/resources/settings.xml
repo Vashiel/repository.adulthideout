@@ -17,7 +17,7 @@
     <setting id="open_adulthideout_diagnostics" type="action" label="30824" action="RunPlugin(plugin://plugin.video.adulthideout/?mode=1&amp;action=run_diagnostics)" />
   </category>
   <category label="30810">
-    <setting id="resolver_preferred" type="select" label="30776" values="Default|Hglink|Dood|StreamTape|TurboPlayers|Vidhide|Voe|MixDrop|Lulu|VTube|Vidello|Netu|MyDaddy|88z|TubexPlayer|WatchStreamHD|Bigwarp|Vsonic" default="0" />
+    <setting id="resolver_preferred" type="enum" label="30776" values="Default|Hglink|Dood|StreamTape|TurboPlayers|Vidhide|Voe|MixDrop|Lulu|VTube|Vidello|Netu|MyDaddy|88z|TubexPlayer|WatchStreamHD|Bigwarp|Vsonic" default="0" />
     <setting id="resolver_preflight" type="bool" label="30777" default="true" />
     <setting type="action" label="30819" action="RunScript(special://home/addons/plugin.video.adulthideout/resources/resolver_options.py)" />
     <setting id="resolver_enable_88z" type="bool" label="88z" default="true" visible="false" />

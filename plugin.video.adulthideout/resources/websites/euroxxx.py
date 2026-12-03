@@ -89,7 +89,11 @@ class EuroXXX(BaseWebsite):
 
     def _host_links(self, url):
         content = self._get(url, self.base_url)
-        return re.findall(r'<iframe[^>]+src=["\'](https?://(?:[^/]*playmogo[^/]*|[^/]*dood[^/]*)/[^"\']+)', content or "", re.I)
+        return [
+            html.unescape(u)
+            for u in re.findall(r'<iframe[^>]+src=["\'](https?://[^"\']+)', content or "", re.I)
+            if resolver.resolver_key_for_embed(html.unescape(u))
+        ]
 
     def resolve_recording_stream(self, url):
         stream, headers, _ = resolver.resolve_first_working(self._host_links(url), referer=url, addon=self.addon)

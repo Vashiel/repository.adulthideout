@@ -155,36 +155,41 @@ class PremiumPornWebsite(BaseWebsite):
         if not page:
             return None
 
-        # 1. Extract primary iframe and resolve
-        iframe_url = self._extract_iframe(page)
-        if iframe_url:
-            # Try general resolver for iframe_url (e.g. upbolt, vidara, luvstream, dood, etc.)
-            try:
-                from resources.lib.resolvers import resolver
-                res = resolver.resolve(iframe_url, referer=url)
-                if isinstance(res, tuple) and res[0]:
-                    ext = "m3u8" if ".m3u8" in res[0] else "mp4"
-                    return {"url": res[0], "headers": res[1] or {}, "extension": ext}
-            except Exception as e:
-                self._log_playback("Resolver for iframe failed: %s" % e, xbmc.LOGWARNING)
+        from resources.lib.host_links import extract_host_links
+        from resources.lib.resolvers import resolver
 
-            # Try byse resolver
+        iframe_url = self._extract_iframe(page)
+        mirrors = []
+        seen = set()
+        raw_candidates = ([iframe_url] if iframe_url else []) + re.findall(
+            r'<iframe[^>]+src=["\']([^"\']+)["\']', page or "", re.IGNORECASE
+        ) + extract_host_links(page)
+        for raw in raw_candidates:
+            candidate = html.unescape(raw or "").strip()
+            if candidate.startswith("//"):
+                candidate = "https:" + candidate
+            if candidate.startswith(("http://", "https://")) and candidate not in seen:
+                seen.add(candidate)
+                mirrors.append(candidate)
+
+        if mirrors:
+            try:
+                stream_url, play_headers, _ = resolver.resolve_first_working(
+                    mirrors, referer=url, headers=self.headers, addon=self.addon
+                )
+                if stream_url:
+                    ext = "m3u8" if ".m3u8" in stream_url else "mp4"
+                    return {"url": stream_url, "headers": play_headers or {}, "extension": ext}
+            except Exception as e:
+                self._log_playback("Resolver first working error: %s" % e, xbmc.LOGWARNING)
+
+        if iframe_url:
             try:
                 stream_url = self._resolve_byse_hls(iframe_url, url)
                 if stream_url:
                     return {"url": stream_url, "headers": {"User-Agent": self.headers["User-Agent"], "Referer": iframe_url}, "extension": "m3u8"}
             except Exception as e:
                 self._log_playback("Byse resolver failed: %s" % e, xbmc.LOGWARNING)
-
-        # 2. Try external resolvers across the entire page HTML
-        try:
-            from resources.lib.resolvers import resolver
-            res = resolver.resolve_first_working(page, referer=url)
-            if res and isinstance(res, tuple) and res[0]:
-                ext = "m3u8" if ".m3u8" in res[0] else "mp4"
-                return {"url": res[0], "headers": res[1] or {}, "extension": ext}
-        except Exception as e:
-            self._log_playback("Resolver first working error: %s" % e, xbmc.LOGWARNING)
 
         return None
 
@@ -211,6 +216,10 @@ class PremiumPornWebsite(BaseWebsite):
             li.setMimeType("application/vnd.apple.mpegurl")
             li.setProperty("inputstream", "inputstream.adaptive")
             li.setProperty("inputstream.adaptive.manifest_type", "hls")
+            if headers:
+                encoded_headers = urllib.parse.urlencode(headers, quote_via=urllib.parse.quote)
+                li.setProperty("inputstream.adaptive.manifest_headers", encoded_headers)
+                li.setProperty("inputstream.adaptive.stream_headers", encoded_headers)
         else:
             li.setMimeType("video/mp4")
         li.setContentLookup(False)

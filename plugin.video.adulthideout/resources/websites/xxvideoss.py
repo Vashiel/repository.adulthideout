@@ -66,7 +66,7 @@ class XXVideossWebsite(XopenloadWebsite):
         links = []
         for target in re.findall(r'<iframe[^>]+src=["\'](https?://[^"\']+)', page_html, re.I):
             target = html.unescape(target)
-            if resolver.resolver_entry_for_url(target):
+            if resolver.resolver_entry_for_embed(target):
                 links.append(target)
         return resolver.sort_urls_by_resolver_preference(links, self.addon)
 

@@ -2,7 +2,7 @@
 
 import sys
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +46,9 @@ def test_sitemap_catalog():
                 <sitemap><loc>{latest_map}</loc><lastmod>2026-11-27</lastmod></sitemap>
                 <sitemap><loc>https://unrelated.example/post-sitemap20.xml</loc></sitemap>
             </sitemapindex>''',
+        first_map: f'''<urlset {namespace}>
+            <url><loc>{base}walk-video/</loc><lastmod>2026-11-25</lastmod></url>
+        </urlset>''',
         latest_map: f'''<urlset {namespace}>
             <url><loc>{base}older-video/</loc><lastmod>2026-11-26</lastmod></url>
             <url><loc>{base}newest-video/</loc><lastmod>2026-11-27</lastmod></url>
@@ -82,9 +85,11 @@ def test_sitemap_catalog():
     assert site.add_dir.call_args.args[:3] == ("Next Page", first_map, 2)
     assert site.add_dir.call_args.kwargs["page"] == 1
 
-    with patch("resources.lib.kvs_tube.KVSTubeWebsite.process_content") as native:
-        site.process_content(base + "?s=walk")
-        native.assert_called_once_with(base + "?s=walk", page=1)
+    site.add_link.reset_mock()
+    site.process_content(base + "?s=walk")
+    site.add_link.assert_called_once()
+    assert site.add_link.call_args.args[:3] == ("walk video", base + "walk-video/", 4)
+    site.notify_error.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -59,16 +59,20 @@ class HDPorn92(WordPressApiTube):
 
     def resolve_recording_stream(self, url):
         page_html = self._get(url, referer=self.base_url)
-        match = re.search(
-            r'<iframe\b[^>]+src=["\'](https?://(?:www\.)?morencius\.com/(?:embed|e)/[^"\']+)',
-            page_html or "", re.IGNORECASE,
+        embeds = [
+            html.unescape(src).strip()
+            for src in re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)', page_html or "", re.IGNORECASE)
+            if resolver.resolver_key_for_embed(html.unescape(src).strip())
+        ]
+        embed_url = next(
+            (e for e in embeds if resolver.resolver_key_for_embed(e) == "vidhide"),
+            embeds[0] if embeds else "",
         )
-        if not match:
+        if not embed_url:
             return None
-        embed_url = html.unescape(match.group(1)).strip()
         preflight = resolver.resolver_preflight_enabled(self.addon)
         for attempt in range(2):
-            stream_url, headers = resolver.resolve(embed_url, referer=url, headers={"User-Agent": self.ua})
+            stream_url, headers = resolver.resolve(embed_url, referer=url, headers={"User-Agent": self.ua}, addon=self.addon)
             if not stream_url:
                 return None
             if not preflight or resolver.probe_resolved_stream(stream_url, headers):

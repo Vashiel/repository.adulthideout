@@ -466,12 +466,35 @@ class BaseWebsite:
         )
         xbmc.executebuiltin("Container.Update({})".format(plugin_url))
 
-    def catalog_forbidden(self, response):
-        if response.status_code != 403:
+    @staticmethod
+    def _cf_mitigated_value(response):
+        headers = getattr(response, "headers", None) or {}
+        return next(
+            (str(v).strip().lower() for k, v in headers.items() if str(k).lower() == "cf-mitigated"),
+            "",
+        )
+
+    @staticmethod
+    def _has_cloudflare_challenge_html(body):
+        return "_cf_chl_opt" in body
+
+    def catalog_forbidden(self, response, *, confirmed_challenge_only=False):
+        status = getattr(response, "status_code", 0)
+        body = getattr(response, "text", "") or ""
+        cf_mitigated = self._cf_mitigated_value(response)
+        challenged = (
+            any(part.strip() == "challenge" for part in cf_mitigated.split(","))
+            or self._has_cloudflare_challenge_html(body)
+        )
+        if not confirmed_challenge_only and status in (403, 429, 503):
+            challenged = challenged or "Just a moment" in body
+        if not challenged and (confirmed_challenge_only or status != 403):
             return False
-        challenged = response.headers.get("cf-mitigated", "").lower() == "challenge"
-        self._catalog_error = ("Cloudflare blocked this request (HTTP 403)." if challenged else
-                               "Access denied by the website (HTTP 403).")
+        self._catalog_error = (
+            "Cloudflare blocked this request (HTTP {}).".format(status)
+            if challenged else
+            "Access denied by the website (HTTP 403)."
+        )
         return True
 
     def notify_error(self, message):

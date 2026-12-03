@@ -114,11 +114,15 @@ class InternetChicks(BaseWebsite):
 
     def resolve_recording_stream(self, url):
         page = self._get(url, self.base_url)
-        mirrors = re.findall(r"playEmbed\(['\"]([^'\"]+)", page or "", re.I)
-        for mirror in mirrors:
-            stream, headers = resolver.resolve(html.unescape(mirror), referer=url, headers=self._headers(url))
-            if stream:
-                return {"url": stream, "headers": headers or {}, "extension": "m3u8" if ".m3u8" in stream else "mp4"}
+        mirrors = [html.unescape(m) for m in re.findall(r"playEmbed\(['\"]([^'\"]+)", page or "", re.I)]
+        stream, headers, _ = resolver.resolve_first_working(
+            mirrors,
+            referer=url,
+            headers=self._headers(url),
+            addon=self.addon,
+        )
+        if stream:
+            return {"url": stream, "headers": headers or {}, "extension": "m3u8" if ".m3u8" in stream else "mp4"}
         return None
 
     def play_video(self, url):

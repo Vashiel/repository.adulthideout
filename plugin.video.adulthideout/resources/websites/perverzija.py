@@ -306,48 +306,21 @@ sys.stdout.write(body)
         page_html = self._request(page_url)
         iframe_url = self._extract_iframe(page_html)
         if not iframe_url:
-            return None, None
-
-        iframe_html = self._request(iframe_url, referer=page_url)
-
-        # Check modern XSFTK player
-        boot_match = re.search(r'XSFTK\.boot\(["\']([^"\']+)["\']\s*,\s*["\']([^"\']+)["\']', iframe_html)
-        if boot_match:
-            video_id = boot_match.group(1)
-            token = boot_match.group(2)
-            parsed_iframe = urllib.parse.urlsplit(iframe_url)
-            host = f"{parsed_iframe.scheme}://{parsed_iframe.netloc}"
-            sign_url = f"{host}/player/proto_api.php?data={video_id}&op=castsign&vt={urllib.parse.quote(token)}"
-            sign_headers = {
-                "Origin": host,
-                "X-XS-P": "1"
-            }
-            ct_text = self._request(sign_url, referer=iframe_url, extra_headers=sign_headers)
-            if ct_text:
-                ct = ct_text.strip()
-                master_url = f"{host}/player/proto_api.php?data={video_id}&op=castmaster&vt={urllib.parse.quote(token)}&ct={urllib.parse.quote(ct)}"
-                return master_url, iframe_url
-
-        # Check legacy m3u8_loader_url player
-        loader_match = re.search(r"var m3u8_loader_url = `([^`]+)`;", iframe_html)
-        video_match = re.search(r"var video_id = `([^`]+)`;", iframe_html)
-        if loader_match and video_match:
-            master_url = f"{loader_match.group(1)}{video_match.group(1)}"
-            variant_url = self._extract_best_variant_url(master_url, iframe_url)
-            return variant_url, iframe_url
-
-        return None, None
+            return None, {}
+        from resources.lib.resolvers import xtremestream_resolver
+        stream_url, stream_headers = xtremestream_resolver.resolve(
+            iframe_url,
+            referer=page_url,
+            headers={"User-Agent": self.user_agent},
+            fetch_fn=self._request,
+        )
+        if stream_url:
+            return stream_url, stream_headers or {}
+        return None, {}
 
     def resolve_recording_stream(self, url):
-        stream_url, iframe_url = self._resolve_stream(url)
+        stream_url, headers = self._resolve_stream(url)
         if stream_url:
-            parsed = urllib.parse.urlsplit(iframe_url)
-            origin = f"{parsed.scheme}://{parsed.netloc}"
-            headers = {
-                "User-Agent": self.user_agent,
-                "Referer": iframe_url,
-                "Origin": origin,
-            }
             return {"url": stream_url, "headers": headers, "extension": "m3u8"}
         return None
 
@@ -362,7 +335,17 @@ sys.stdout.write(body)
             list_item.setMimeType("application/vnd.apple.mpegurl")
             list_item.setProperty("inputstream", "inputstream.adaptive")
             list_item.setProperty("inputstream.adaptive.manifest_type", "hls")
+            if headers:
+                encoded_headers = urllib.parse.urlencode(headers, quote_via=urllib.parse.quote)
+                list_item.setProperty("inputstream.adaptive.manifest_headers", encoded_headers)
+                list_item.setProperty("inputstream.adaptive.stream_headers", encoded_headers)
             list_item.setContentLookup(False)
+            if stream_url.startswith("http://127.0.0.1:"):
+                try:
+                    from resources.lib.resolvers import local_hls_proxy
+                    local_hls_proxy.attach_playback_guard(stream_url)
+                except Exception:
+                    pass
             xbmcplugin.setResolvedUrl(self.addon_handle, True, list_item)
             return
 

@@ -184,6 +184,8 @@ class freeomovie(BaseWebsite):
             
         return items
 
+    HOST_PRIORITY = ("lulustream", "vidhide", "streamtape", "voe", "bigwarp", "mixdrop", "doodstream")
+
     def play_video(self, url):
         start_time = time.time()
         html_text = self._http_get(url)
@@ -192,100 +194,67 @@ class freeomovie(BaseWebsite):
             return
 
         iframe_urls = self._extract_iframes(html_text)
-        
         if not iframe_urls:
             self.notify_error("No host links found.")
             return
 
-        def sort_hosters(link):
-            link = link.lower()
-            if 'lulu' in link: return 7
-            if 'vidhide' in link: return 6
-            if 'streamtape' in link: return 5
-            if 'voe.sx' in link or 'voe.sa' in link: return 4
-            if 'bigwarp' in link: return 3
-            if 'mixdrop' in link or 'mxdrop' in link: return 2
-            if 'dood' in link or 'myvidplay' in link or 'playmogo' in link: return 1
-            return 0
-            
-        iframe_urls.sort(key=sort_hosters, reverse=True)
-
         try:
             autoplay = self.addon.getSetting('freeomovie_autoplay_hoster') != 'false'
-        except:
+        except Exception:
             autoplay = True
 
         stream_url = None
         headers = {}
         resolved_host = ""
+        winner_url = ""
 
         if autoplay:
-             xbmcgui.Dialog().notification("Autoplay", f"Checking {len(iframe_urls)} hosts...", xbmcgui.NOTIFICATION_INFO, 2000)
-             
-             for link in iframe_urls:
-                 try:
-                     host_name = urllib.parse.urlparse(link).netloc
-                     xbmc.log(f"[freeomovie] Testing host: {host_name}", xbmc.LOGINFO)
-                     
-                     stream_url, headers = resolver.resolve(link, headers=self._headers)
-                     
-                     if stream_url and stream_url.startswith("http"):
-                         # Determine if we should skip the stream validation:
-                         # 1. Local proxy URLs — proxy already validated
-                         # 2. HLS URLs — HEAD doesn't work on m3u8, and
-                         #    CDN might reject Python but accept Kodi's curl
-                         if (self._is_local_proxy(stream_url)
-                                 or '.m3u8' in stream_url):
-                             resolved_host = host_name
-                             mode = "proxy" if self._is_local_proxy(stream_url) else "direct-hls"
-                             xbmc.log(f"[freeomovie] Success with {host_name} ({mode})", xbmc.LOGINFO)
-                             break
-                         elif self._check_stream_valid(stream_url, headers):
-                             resolved_host = host_name
-                             xbmc.log(f"[freeomovie] Success with {host_name}", xbmc.LOGINFO)
-                             break
-                         else:
-                             xbmc.log(f"[freeomovie] Host {host_name} resolved but stream unreachable.", xbmc.LOGWARNING)
-                             stream_url = None
-                             headers = {}
-                 except Exception as e:
-                     xbmc.log(f"[freeomovie] Resolve failed for {link}: {e}", xbmc.LOGWARNING)
-                     stream_url = None
-                     headers = {}
-                     continue 
-        
+            xbmcgui.Dialog().notification("Autoplay", f"Checking {len(iframe_urls)} hosts...", xbmcgui.NOTIFICATION_INFO, 2000)
+            stream_url, headers, winner_url = resolver.resolve_first_working(
+                iframe_urls,
+                referer=url,
+                headers=self._headers,
+                addon=self.addon,
+                site_priority=self.HOST_PRIORITY,
+            )
+            if stream_url:
+                resolved_host = urllib.parse.urlparse(winner_url or stream_url).netloc
         else:
-            labels = []
-            for u in iframe_urls:
-                host = urllib.parse.urlparse(u).netloc.replace('www.', '')
-                labels.append(host)
-            
+            iframe_urls = resolver.prepare_candidate_urls(
+                iframe_urls,
+                addon=self.addon,
+                site_priority=self.HOST_PRIORITY,
+            )
+            if not iframe_urls:
+                self.notify_error("No enabled host links found.")
+                return
+            labels = [urllib.parse.urlparse(u).netloc.replace('www.', '') for u in iframe_urls]
             idx = xbmcgui.Dialog().select("Select host", labels)
             if idx > -1:
-                 try:
-                     resolved_host = labels[idx]
-                     stream_url, headers = resolver.resolve(iframe_urls[idx], headers=self._headers)
-                 except Exception as e:
-                     self.notify_error(f"Error: {e}")
-                     return
+                try:
+                    winner_url = iframe_urls[idx]
+                    resolved_host = labels[idx]
+                    stream_url, headers = resolver.resolve(winner_url, referer=url, headers=self._headers, addon=self.addon)
+                except Exception as e:
+                    self.notify_error(f"Error: {e}")
+                    return
             else:
                 return
 
         if stream_url:
             duration = round(time.time() - start_time, 2)
             xbmc.log(f"[freeomovie] Resolved {resolved_host} in {duration}s", xbmc.LOGINFO)
-            
-            # Separate Kodi properties from actual HTTP headers
+
             kodi_props = {}
             http_headers = {}
-            for k, v in headers.items():
+            for k, v in (headers or {}).items():
                 if k in _KODI_PROPERTY_KEYS:
                     kodi_props[k] = v
                 else:
                     http_headers[k] = v
 
             playback_guard = None
-            if any(host in resolved_host.lower() for host in ("myvidplay", "playmogo", "dood")):
+            if resolver.resolver_key_for_embed(winner_url) == "doodstream" or any(host in resolved_host.lower() for host in ("myvidplay", "playmogo", "dood")):
                 proxy_session = requests.Session()
                 proxy_session.headers.update(http_headers)
                 controller = ProxyController(
@@ -301,20 +270,13 @@ class freeomovie(BaseWebsite):
                 playback_guard.start()
                 xbmc.log("[freeomovie] Dood/MyVidPlay stream routed through Range proxy", xbmc.LOGINFO)
 
-            # Build ListItem — only append real HTTP headers to URL
             play_url = self._append_headers(stream_url, http_headers)
             li = xbmcgui.ListItem(path=play_url)
             li.setProperty('IsPlayable', 'true')
-            
-            # Set Kodi inputstream properties via setProperty
             for k, v in kodi_props.items():
                 li.setProperty(k, v)
-
-            # Set mime type for HLS streams
-            if (kodi_props.get('inputstream.adaptive.manifest_type') == 'hls'
-                    or '.m3u8' in stream_url):
+            if kodi_props.get('inputstream.adaptive.manifest_type') == 'hls' or '.m3u8' in stream_url:
                 li.setMimeType('application/vnd.apple.mpegurl')
-                
             xbmcplugin.setResolvedUrl(self.addon_handle, True, li)
             if playback_guard is not None:
                 playback_guard.join()
@@ -355,21 +317,16 @@ class freeomovie(BaseWebsite):
                         links.append(tab["url"])
             except Exception:
                 pass
-        links.extend(re.findall(r'<p>\s*(https?://(?:myvidplay|playmogo|dood[^/\s"\']*|voe\.sx|mxdrop\.sx|mxdrop\.to|mixdrop\.[^/\s"\']+|streamtape\.com|vidhide(?:pre)?\.com|lulu(?:stream|vid)\.com)/[^\s"\'<>]+)\s*</p>', html_text, re.IGNORECASE))
+        links.extend(re.findall(r'<p>\s*(https?://[^\s"\'<>]+)\s*</p>', html_text, re.IGNORECASE))
         
         clean_links = []
-        allowed_hosts = (
-            "myvidplay", "playmogo", "dood", "voe.sx", "mxdrop.", "mixdrop.",
-            "streamtape.com", "vidhide.com", "vidhidepre.com", "lulustream.com",
-            "luluvid.com", "luluvdo.com", "bigwarp",
-        )
         for l in links:
             if isinstance(l, tuple):
                 l = l[-1]
             l = html.unescape(l).replace('\\/', '/').strip()
             l = l.rstrip('.,);')
             if l.startswith("//"): l = "https:" + l
-            if not any(host in l.lower() for host in allowed_hosts):
+            if not resolver.resolver_key_for_embed(l):
                 continue
             if "mxdrop.sx/f/" in l or "mxdrop.to/f/" in l:
                 l = l.replace("mxdrop.sx/f/", "mxdrop.to/e/").replace("mxdrop.to/f/", "mxdrop.to/e/")

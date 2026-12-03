@@ -267,7 +267,7 @@ class BananaMovies(BaseWebsite):
         for host_url in extract_host_links(html_content):
             if "/d/" in host_url:
                 host_url = host_url.replace("/d/", "/e/")
-            if resolver.resolver_entry_for_url(host_url):
+            if resolver.resolver_key_for_embed(host_url):
                 candidates.append(host_url)
 
         unique = []
@@ -288,26 +288,11 @@ class BananaMovies(BaseWebsite):
         hosters = self._extract_hoster_candidates(html_content)
         self.logger.info("[BananaMovies] Found %d host candidates", len(hosters))
 
-        stream_url = None
-        stream_headers = {}
-        for hoster_url in hosters:
-            try:
-                result = resolver.resolve(hoster_url, referer=url)
-                if isinstance(result, tuple):
-                    candidate_url = result[0]
-                    candidate_headers = result[1] if len(result) > 1 else {}
-                else:
-                    candidate_url = result
-                    candidate_headers = {}
-
-                if candidate_url and candidate_url.startswith("http"):
-                    if not is_stream_host_resolvable(candidate_url, self.logger):
-                        continue
-                    stream_url = candidate_url
-                    stream_headers = candidate_headers
-                    break
-            except Exception as exc:
-                self.logger.error("[BananaMovies] Resolver failed for %s: %s", hoster_url, exc)
+        stream_url, stream_headers, _ = resolver.resolve_first_working(
+            hosters,
+            referer=url,
+            addon=self.addon,
+        )
 
         if not stream_url:
             xbmcgui.Dialog().notification(

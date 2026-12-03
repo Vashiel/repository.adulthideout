@@ -29,6 +29,12 @@ class PornBusy(WordPressApiTube):
         file_match = re.search(r'jwplayer\([^)]*\)\.setup\(\s*\{[\s\S]*?file:\s*["\']([^"\']+)["\']', page, re.I)
         if not file_match:
             file_match = re.search(r'file:\s*["\'](https?://[^"\']+\.(?:mp4|m3u8)[^"\']*)["\']', page, re.I)
+        if not file_match:
+            file_match = re.search(
+                r'<video\b[^>]*>[\s\S]*?<source\b[^>]+src=["\']([^"\']+\.(?:mp4|m3u8)[^"\']*)["\']',
+                page,
+                re.I,
+            )
         if file_match:
             stream = html.unescape(file_match.group(1)).strip()
             ext = "m3u8" if ".m3u8" in stream.lower() else "mp4"
@@ -42,7 +48,7 @@ class PornBusy(WordPressApiTube):
                 embed = "https:" + embed
             else:
                 embed = urllib.parse.urljoin(url, embed)
-            if resolver.resolver_entry_for_url(embed) and embed not in embeds:
+            if resolver.resolver_entry_for_embed(embed) and embed not in embeds:
                 embeds.append(embed)
 
         stream_url, headers, _ = resolver.resolve_first_working(
@@ -56,7 +62,7 @@ class PornBusy(WordPressApiTube):
             return {"url": stream_url, "headers": headers or {}, "extension": ext}
 
         # 3. Direct mp4 in page
-        for m in re.findall(r'https?://(?:y\d+\.zpi\.cx|cdn\.videy\.co)/[^"\'<>\s]+\.mp4', page, re.I):
+        for m in re.findall(r'https?://(?:[a-z]+\d*\.zpi\.cx|cdn\.videy\.co)/[^"\'<>\s]+\.mp4', page, re.I):
             return {"url": m, "headers": self._headers(url), "extension": "mp4"}
 
         return None

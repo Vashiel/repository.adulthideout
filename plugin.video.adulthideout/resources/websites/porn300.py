@@ -27,6 +27,7 @@ class Porn300(BaseWebsite):
 
         self.sort_options = []
         self.sort_paths = {}
+        self._session = None
 
         self._headers = {
             'User-Agent': (
@@ -44,8 +45,10 @@ class Porn300(BaseWebsite):
     def make_request(self, url):
         try:
             import requests
+            if self._session is None:
+                self._session = requests.Session()
             self.logger.info(f"[Porn300] GET {url}")
-            response = requests.get(url, headers=self._headers, timeout=20)
+            response = self._session.get(url, headers=self._headers, timeout=(10, 25))
             if response.status_code == 200:
                 return response.text
             self.logger.error(f"[Porn300] HTTP {response.status_code} for {url}")

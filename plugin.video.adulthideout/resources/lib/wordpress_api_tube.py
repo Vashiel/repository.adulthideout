@@ -319,6 +319,12 @@ class WordPressApiTube(BaseWebsite):
         else:
             item.setMimeType("video/mp4")
         item.setContentLookup(False)
+        if stream_url.startswith("http://127.0.0.1:"):
+            try:
+                from resources.lib.resolvers import local_hls_proxy
+                local_hls_proxy.attach_playback_guard(stream_url)
+            except Exception:
+                pass
         xbmcplugin.setResolvedUrl(self.addon_handle, True, item)
 
     def play_video(self, url):

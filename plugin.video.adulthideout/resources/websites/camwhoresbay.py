@@ -28,6 +28,13 @@ class CamWhoresBay(KVSTubeWebsite):
             addon=addon,
         )
 
+    def _video_blocks(self, html_content):
+        return re.split(
+            r'(?=<div\b[^>]+class=["\'][^"\']*\bvideo-item\b[^"\']*["\'])',
+            html_content or "",
+            flags=re.IGNORECASE,
+        )
+
     def _include_video_block(self, block):
         # Members-only videos carry the "private" class and do not play without an account.
         opening_tag = block.split(">", 1)[0]

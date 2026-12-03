@@ -128,8 +128,11 @@ class FilmAdult(BaseWebsite):
 
     def _host_links(self, page):
         links = re.findall(r'https?://(?:[^/"\']+)/(?:e|embed)/[^"\'<>\s]+', page or "", re.I)
-        supported = ("filmcdn", "hgcloud", "hglink", "playmogo", "dood", "voe", "mixdrop", "streamtape", "lulustream")
-        return list(dict.fromkeys(html.unescape(link) for link in links if any(host in link.lower() for host in supported)))
+        return list(dict.fromkeys(
+            html.unescape(link)
+            for link in links
+            if resolver.resolver_key_for_embed(link) or "filmcdn" in (urllib.parse.urlsplit(link).hostname or "").lower()
+        ))
 
     def resolve_recording_stream(self, url):
         page = self._get(url, referer=self.base_url)

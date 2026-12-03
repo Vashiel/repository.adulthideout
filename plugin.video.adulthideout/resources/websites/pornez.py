@@ -22,12 +22,14 @@ class PornEZ(WordPressApiTube):
         page_html = self._get(url, referer=self.base_url)
 
         for value in re.findall(
-            r'<iframe\b[^>]+src=["\']([^"\']*cdnlivestream\.xyz/[^"\']+)',
+            r'<iframe\b[^>]+src=["\']([^"\']*(?:cdnlivestream\.xyz|cdn\.vidodown\.site|vidodown\.site)/[^"\']+)',
             page_html or "",
             re.IGNORECASE,
         ):
             player_url = self._absolute(value, url)
             player_html = self._get(player_url, referer=url)
+            parsed_player = urllib.parse.urlsplit(player_url)
+            player_origin = "{}://{}".format(parsed_player.scheme or "https", parsed_player.netloc) if parsed_player.netloc else ""
             playlist_matches = re.findall(
                 r'https?:\\?/\\?/[^"\'<>\s]+?\.m3u8(?:\?[^"\'<>\s]*)?',
                 player_html or "",
@@ -41,9 +43,12 @@ class PornEZ(WordPressApiTube):
                 )
                 candidate = self._absolute(candidate, player_url)
                 if ".m3u8" in urllib.parse.urlsplit(candidate).path.lower():
+                    hdrs = self._headers(player_url)
+                    if player_origin:
+                        hdrs["Origin"] = player_origin
                     return {
                         "url": candidate,
-                        "headers": self._headers(player_url),
+                        "headers": hdrs,
                         "extension": "m3u8",
                     }
 

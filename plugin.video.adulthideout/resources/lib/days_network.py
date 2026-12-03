@@ -12,6 +12,7 @@ import xbmcgui
 import xbmcplugin
 
 from resources.lib.base_website import BaseWebsite
+from resources.lib.host_links import extract_host_links
 from resources.lib.proxy_utils import HlsProxyController, PlaybackGuard, ProxyController
 from resources.lib.resilient_http import fetch_text
 from resources.lib.resolvers import resolver
@@ -205,10 +206,14 @@ class DaysNetworkWebsite(BaseWebsite):
 
         # 3. Collect hoster links & iframes
         links, seen = [], set()
-        host_pattern = r'https?://(?:[^"\'<>\s]*(?:streamtape|dood|playmogo|luluvido|doply|mixdrop|voe|turbovid)[^"\'<>\s]*)'
-        for match in re.finditer(host_pattern, content, re.I):
-            h_url = html.unescape(match.group(0)).replace("\\/", "/")
-            if h_url not in seen:
+        for h_url in extract_host_links(content):
+            if resolver.resolver_key_for_embed(h_url) and h_url not in seen:
+                seen.add(h_url)
+                links.append(h_url)
+
+        for raw_url in re.findall(r'https?://[^\s"\'<>]+', content, re.I):
+            h_url = html.unescape(raw_url).replace("\\/", "/")
+            if h_url not in seen and resolver.resolver_key_for_embed(h_url):
                 seen.add(h_url)
                 links.append(h_url)
 

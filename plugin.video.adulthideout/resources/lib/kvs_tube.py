@@ -190,10 +190,24 @@ class KVSTubeWebsite(BaseWebsite):
         classes = re.search(r'class=["\']([^"\']+)', opening_tag, re.IGNORECASE)
         return not classes or "private" not in classes.group(1).lower().split()
 
+    def _video_blocks(self, html_content):
+        content = html_content or ""
+        if re.search(r'<article\b[^>]+class=["\'][^"\']*\bcard\b[^"\']*["\']', content, re.IGNORECASE):
+            return re.split(
+                r'(?=<article\b[^>]+class=["\'][^"\']*\bcard\b[^"\']*["\'])',
+                content,
+                flags=re.IGNORECASE,
+            )[1:]
+        return re.split(
+            r'(?=<div\b[^>]+class=["\'][^"\']*(?:item|thumb|video)[^"\']*["\'])',
+            content,
+            flags=re.IGNORECASE,
+        )
+
     def _extract_videos(self, html_content):
         videos = []
         seen = set()
-        blocks = re.split(r'(?=<div\b[^>]+class=["\'][^"\']*(?:item|thumb|video)[^"\']*["\'])', html_content or "", flags=re.IGNORECASE)
+        blocks = self._video_blocks(html_content)
         for block in blocks:
             if not any(marker in block for marker in self.video_path_markers):
                 continue
@@ -228,7 +242,7 @@ class KVSTubeWebsite(BaseWebsite):
             thumb = self._pick_thumb(img_tag)
 
             duration_match = re.search(
-                r'<(?:div|span)\b[^>]*class=["\'][^"\']*(?:duration|time)[^"\']*["\'][^>]*>([\s\S]*?)</(?:div|span)>',
+                r'<(?:div|span)\b[^>]*class=["\'][^"\']*(?:duration|time|card-dur)[^"\']*["\'][^>]*>([\s\S]*?)</(?:div|span)>',
                 block,
                 re.IGNORECASE,
             )
@@ -440,7 +454,12 @@ class KVSTubeWebsite(BaseWebsite):
         site = urllib.parse.urlparse(self.base_url).netloc.split(".")[-2:]
         for candidate in re.findall(r'"contentUrl"\s*:\s*"(https://cdn\d*\.[a-z0-9.-]+/[^"]+\.mp4\?secure=[^"]+)"', html_content or "", re.IGNORECASE):
             if urllib.parse.urlparse(candidate).netloc.split(".")[-2:] == site:
-                return html.unescape(candidate).replace("\\/", "/")
+                return (
+                    html.unescape(candidate)
+                    .replace("\\u0026", "&")
+                    .replace("\\u003d", "=")
+                    .replace("\\/", "/")
+                )
         return None
 
     def _extract_stream_url(self, html_content, referer=None):

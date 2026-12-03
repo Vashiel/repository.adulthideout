@@ -16,6 +16,12 @@ for _path in (_addon_root, _lib_dir, os.path.join(_lib_dir, "vendor")):
     if _path and _path not in sys.path:
         sys.path.insert(0, _path)
 
+# Tactile services can share already-imported resources packages.
+for _name, _path in (("resources", _res_dir), ("resources.lib", _lib_dir)):
+    _package = sys.modules.get(_name)
+    if _package is not None and hasattr(_package, "__path__") and _path not in _package.__path__:
+        _package.__path__.append(_path)
+
 import xbmc
 import xbmcaddon
 import xbmcgui

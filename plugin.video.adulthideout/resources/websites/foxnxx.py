@@ -124,11 +124,20 @@ class FoxNXX(BaseWebsite):
 
     def resolve_recording_stream(self, url):
         page_html = self._get(url, referer=self.base_url)
-        match = re.search(r'<iframe\b[^>]+src=["\']([^"\']*myxstudio\.top/[^"\']+)', page_html, re.IGNORECASE)
-        if not match:
+        embeds = [
+            self._absolute(src, url)
+            for src in re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)', page_html or "", re.IGNORECASE)
+            if resolver.resolver_key_for_embed(self._absolute(src, url))
+        ]
+        if not embeds:
             return None
-        embed_url = self._absolute(match.group(1), url)
-        stream_url, headers = resolver.resolve(embed_url, referer=url, headers=self._headers(url))
+        stream_url, headers, _ = resolver.resolve_first_working(
+            embeds,
+            referer=url,
+            headers=self._headers(url),
+            addon=self.addon,
+            site_priority=("mydaddy",),
+        )
         if not stream_url:
             return None
         return {"url": stream_url, "headers": headers or {}, "extension": "mp4"}
