@@ -26,40 +26,28 @@ To mark the end of the anniversary year, AdultHideout gets a new fanart: the Adu
 
 ---
 
-## Current Release: AdultHideout 1.0.29 "Compass"
+## Current Release: AdultHideout 1.0.30 "Breakwater"
 
-**Released November 29, 2026**
+**Released December 3, 2026**
 
-Compass is a repair release. AdultHideout Diagnostics now checks every website the way Kodi opens it, and everything it reported was worked through: Next buttons on 20 websites, thumbnails, playback, English pages and search. On top of that come downloads from Vault, Global Search and the player, and two new websites.
+Breakwater updates the AdultHideout Core engine for Android with updated request logic that restores access to several previously unavailable websites. It also adds a local HLS proxy for smoother playback, three new stream resolvers, a unified resolver registry across all supported websites, Issue #83 fixes, and catalog and playback repairs across the website list.
 
-### Downloads Everywhere
+### AdultHideout Core 1.0.4
 
-Contributed by [@matt2005](https://github.com/matt2005): a download action in Vault, Global Search and the running video, new download resolvers for PussySpace, PornXP, WhereIsMyPorn, SpeedPorn, xxxtube and JustPorn, xvideos downloads on pages without a player URL, and clear messages when a video page is blocked or removed.
+- **Updated Core logic on Android (64-bit & 32-bit):** Restores listings and playback on MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux keep their existing 1.0.3 Core builds.
 
-### 2 New Websites
+### Playback & Resolvers
 
-Terebon and JAVPog.
-
-### Navigation & Playback
-
-- **Next Page on 20 websites** again, among them Fapality, Hanime, PornZog, SxyPrn, TubeV and xCafe. Websites whose front page cannot be paged start on their newest list.
-- **English pages** on Analdin, IkiSoda, JustPorn and TubePornClassic, which had switched German visitors to German.
-- **Playback repaired** on CamgirlFap, FapNFuck, FetishPapa, Fuqster, GoPerv, hcBDSM, HDPorn92, LatestPornVideo, PornEZ, PussySpace, ThotHub, W1mp, WhoresHub and YesPornPleaseXXX.
-- **Members-only videos** are left out of listings, as they never play for guests.
-- **Cloudflare on video servers:** Kodi's Python now connects like a browser, so video CDNs no longer turn it away.
+- **Local HLS proxy:** Playlists, keys and segments stream through a local proxy in Kodi's own process; LoadVid and the new PornFlicks, StreamCash and XtremeStream resolvers use it.
+- **Unified resolver registry:** One registry classifies player embeds, orders preferred resolvers and resolves the first working stream consistently across all supported websites (including LuluStream mirrors on PornHoarder, #83, plus `vixeo.io` and `vidply.com`), and the preferred-resolver setting selector works again.
 
 ### Websites
 
-- **Repaired:** ArchiveBate, Beeg, Bingato, CamHub, eBalka26, FreeOnesTube, Porneec, RuPorno and YourDailyPornVideos, plus thumbnails on ten websites.
-- **Cloudflare blocks are named** instead of showing an empty list.
-- **Search switched off** on CumLouder and PervClips, whose search pages sit behind a Cloudflare challenge; their videos still list and play.
-- **Shown again:** MyClassicP and VintageWorldP. **Removed:** PornOne and XXThots (both sites are down).
+- **Clear error reporting:** Websites that block access report a clear error message instead of showing an empty list, with bounded request deadlines.
+- **SxyPrn (#83) & Search:** SxyPrn search page 2 fixed; RetroPornGallery search restored; YesPornVIP and YourDailyPornVideos search their published sitemaps; PornDoe falls back to its autocomplete API; PornHoarder lists every server page.
+- **Repaired:** Balbums, CamWhoresBay, FapNFuck, MyGoodPorn, Perverzija, PornBusy, PornEZ, PornTry, Siska, W1mp and WatchXXXFree.
 
-### Diagnostics 0.4.0
-
-Diagnostics opens every website the way Kodi does, puts the websites that need repair at the top of its report, retests failed ones, checks the Core search per website and samples up to nine thumbnails. Websites in their own language and start pages without paging by design are no longer reported as errors.
-
-Full notes: [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
+Full notes: [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
 
 ---
 
@@ -121,7 +109,7 @@ The official **[AdultHideout Wiki](https://github.com/Vashiel/repository.adulthi
 - **Issues:** [Bug reports and feature requests](https://github.com/Vashiel/repository.adulthideout/issues)
 - **Discussions:** [Announcements and community discussion](https://github.com/Vashiel/repository.adulthideout/discussions)
 - **Changelog:** [Complete release history](plugin.video.adulthideout/changelog.txt)
-- **Release notes:** [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
+- **Release notes:** [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
 
 ## Disclaimer
 

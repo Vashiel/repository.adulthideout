@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.29" provider-name="Vashiel">
+<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.30" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.25.1"/>
-        <import addon="service.adulthideout.core" version="1.0.4"/>
+        <import addon="service.adulthideout.core" version="1.0.5"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video</provides>
@@ -12,6 +12,13 @@
     <extension point="xbmc.addon.metadata">
         <settingfile>resources/settings.xml</settingfile>
         <news>
+v. 1.0.30 "Breakwater" - 2026-12-03
+- AdultHideout Core 1.0.4: updated Android Core logic (64-bit and 32-bit) restores access and playback on MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux keep their existing 1.0.3 Core builds.
+- Local HLS proxy: playlists, keys and segments stream through a local proxy; LoadVid and the new PornFlicks, StreamCash and XtremeStream resolvers use it.
+- Unified resolver registry: one registry classifies player embeds and resolves the first working stream across all supported websites (including LuluStream mirrors on PornHoarder, #83, vixeo.io and vidply.com); fixed preferred-resolver setting selector.
+- Websites &amp; search (#83): SxyPrn search page 2 fixed; RetroPornGallery search restored; Balbums, CamWhoresBay, FapNFuck, MyGoodPorn, Perverzija, PornBusy, PornEZ, PornTry, Siska, W1mp and WatchXXXFree repaired; sitemap search fallbacks on YesPornVIP and YourDailyPornVideos; PornDoe autocomplete fallback; PornHoarder lists every server page.
+- Transport &amp; error reporting: blocked pages are detected more reliably and reported by name with bounded request deadlines.
+
 v. 1.0.29 "Compass" - 2026-11-29
 - Downloads Everywhere (contributed by matt2005): download from Vault, Global Search and the player; new download resolvers for PussySpace, PornXP, WhereIsMyPorn, SpeedPorn, xxxtube and JustPorn.
 - 2 New Websites: Terebon and JAVPog.
