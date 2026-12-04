@@ -1,3 +1,6 @@
+v. 1.0.6 - 2026-12-04
+- **AdultHideout Core 1.0.5**: Fixed the 32-bit Android Core loader so it loads cleanly on 32-bit Android devices like the 64-bit build, and updated the Core binaries for Windows (64-bit and new 32-bit package) and macOS (Apple Silicon and Intel) with the revised request logic. Android 64-bit keeps the 1.0.4 build; Linux keeps its 1.0.3 builds.
+
 v. 1.0.5 - 2026-12-03
 - **AdultHideout Core 1.0.4**: Updated Android Core binaries (64-bit and 32-bit) with revised request logic restoring access to MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux binaries are unchanged.
 

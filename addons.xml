@@ -141,7 +141,7 @@ v. 0.3.0 - 2026-11-18
     </extension>
 </addon>
 
-<addon id="service.adulthideout.core" name="AdultHideout Core Service" version="1.0.5" provider-name="Vashiel">
+<addon id="service.adulthideout.core" name="AdultHideout Core Service" version="1.0.6" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
     </requires>
@@ -160,6 +160,9 @@ v. 0.3.0 - 2026-11-18
         <platform>all</platform>
         <license>GPL-2.0-only</license>
         <news>
+v. 1.0.6 - 2026-12-04
+- AdultHideout Core 1.0.5: fixed 32-bit Android Core loader; updated request logic for Windows (64-bit and new 32-bit build) and macOS (Apple Silicon and Intel).
+
 v. 1.0.5 - 2026-12-03
 - AdultHideout Core 1.0.4: updated Android Core binaries (64-bit and 32-bit) with revised request logic restoring access to MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux binaries are unchanged.
 

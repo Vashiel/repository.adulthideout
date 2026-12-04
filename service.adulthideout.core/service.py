@@ -24,7 +24,7 @@ DEFAULT_BIND = "127.0.0.1:8191"
 HEALTH_URL = f"http://{DEFAULT_BIND}/health"
 # Bump with every release of new binaries in core-binaries/; installs with another
 # version.txt download them on the next start.
-CORE_VERSION = "1.0.4"
+CORE_VERSION = "1.0.5"
 MAX_AUTO_START_ATTEMPTS = 5
 RAW_BASE_URLS = (
     "https://raw.githubusercontent.com/Vashiel/repository.adulthideout/master/core-binaries",
@@ -71,7 +71,7 @@ def detect_platform_arch():
         return arch, "libadulthideout_core.so", "adulthideout-core", ["libadulthideout_core.so"]
     if sys_name == "windows":
         arch = "windows-x86_64" if is_64bit else "windows-x86"
-        req = ["adulthideout_core.dll", "adulthideout-core.exe", "libwinpthread-1.dll"] if is_64bit else ["adulthideout_core.dll", "adulthideout-core.exe"]
+        req = ["adulthideout_core.dll", "adulthideout-core.exe", "libwinpthread-1.dll"]
         return arch, "adulthideout_core.dll", "adulthideout-core.exe", req
     if sys_name == "linux":
         if "arm" in machine or "aarch64" in machine:
