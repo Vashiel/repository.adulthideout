@@ -24,7 +24,7 @@ DEFAULT_BIND = "127.0.0.1:8191"
 HEALTH_URL = f"http://{DEFAULT_BIND}/health"
 # Bump with every release of new binaries in core-binaries/; installs with another
 # version.txt download them on the next start.
-CORE_VERSION = "1.0.5"
+CORE_VERSION = "1.0.6"
 MAX_AUTO_START_ATTEMPTS = 5
 RAW_BASE_URLS = (
     "https://raw.githubusercontent.com/Vashiel/repository.adulthideout/master/core-binaries",
@@ -71,7 +71,7 @@ def detect_platform_arch():
         return arch, "libadulthideout_core.so", "adulthideout-core", ["libadulthideout_core.so"]
     if sys_name == "windows":
         arch = "windows-x86_64" if is_64bit else "windows-x86"
-        req = ["adulthideout_core.dll", "adulthideout-core.exe", "libwinpthread-1.dll"]
+        req = ["adulthideout_core.dll", "adulthideout-core.exe"]
         return arch, "adulthideout_core.dll", "adulthideout-core.exe", req
     if sys_name == "linux":
         if "arm" in machine or "aarch64" in machine:
@@ -302,6 +302,13 @@ def download_platform_binaries(addon_dir: str, show_progress: bool = True) -> bo
                     if platform.system().lower() != "windows":
                         try:
                             os.chmod(dest_path, 0o755)
+                        except OSError:
+                            pass
+                if platform.system().lower() == "windows":
+                    obsolete = os.path.join(target_dir, "libwinpthread-1.dll")
+                    if os.path.exists(obsolete):
+                        try:
+                            os.remove(obsolete)
                         except OSError:
                             pass
                 break
@@ -655,6 +662,7 @@ def run_kodi_service() -> None:
             _log(f"Auto-download on startup notice: {exc}", xbmc.LOGWARNING if xbmc else None)
 
     failed_checks = 0
+    watchdog_restarts = 0
     last_trigger = ""
     failed_starts = 0
     next_start_at = 0.0
@@ -720,11 +728,28 @@ def run_kodi_service() -> None:
 
         if healthy:
             failed_checks = 0
+            watchdog_restarts = 0
         else:
             failed_checks += 1
             if failed_checks >= 3:
-                _log("Daemon unresponsive after 3 checks, restarting...", xbmc.LOGWARNING)
                 failed_checks = 0
+                watchdog_restarts += 1
+                if watchdog_restarts > MAX_AUTO_START_ATTEMPTS:
+                    _log(
+                        f"Daemon stayed unresponsive after {MAX_AUTO_START_ATTEMPTS} restarts; staying on Python fallback until restart or reinstall.",
+                        xbmc.LOGWARNING,
+                    )
+                    if proc is not None and proc.poll() is None:
+                        try:
+                            proc.terminate()
+                            proc.wait(timeout=1.0)
+                        except Exception:
+                            pass
+                    loaded_lib = None
+                    proc = None
+                    next_start_at = float("inf")
+                    continue
+                _log("Daemon unresponsive after 3 checks, restarting...", xbmc.LOGWARNING)
                 if loaded_lib is not None:
                     try:
                         loaded_lib.stop_core_service()

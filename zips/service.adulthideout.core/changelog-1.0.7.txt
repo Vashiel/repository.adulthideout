@@ -1,3 +1,7 @@
+v. 1.0.7 - 2026-12-04
+- **AdultHideout Core 1.0.6**: Updated Windows Core binaries (64-bit and 32-bit) as self-contained builds without an external `libwinpthread-1.dll` (resolving Windows 11 Smart App Control blocks) and running silently in the background without taskbar popups. Updated macOS Core binaries (Apple Silicon and Intel) with improved system runtime compatibility and ad-hoc signatures. Android and Linux binaries are unchanged.
+- **Watchdog Retry Cap**: Stop background daemon restarts after 5 consecutive unresponsive cycles so Kodi stays quiet if an OS policy blocks execution.
+
 v. 1.0.6 - 2026-12-04
 - **AdultHideout Core 1.0.5**: Fixed the 32-bit Android Core loader so it loads cleanly on 32-bit Android devices like the 64-bit build, and updated the Core binaries for Windows (64-bit and new 32-bit package) and macOS (Apple Silicon and Intel) with the revised request logic. Android 64-bit keeps the 1.0.4 build; Linux keeps its 1.0.3 builds.
 
