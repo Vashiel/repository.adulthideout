@@ -1,3 +1,7 @@
+v. 1.0.8 - 2026-12-08
+- **AdultHideout Core 1.0.7 (PhantomFlare 0.4.0)**: Replaced the external Python `curl_cffi` subprocess worker with native in-process BoringSSL Chrome TLS/HTTP2 impersonation and bundled Mozilla root certificates (`webpki-roots`) across all 9 platforms, eliminating Linux/LibreELEC zombie process leaks (`#84`).
+- **Faster Global Search & Cloudflare Recovery**: Single request deadline with a `4 s` connect timeout and no double-timeout fallback; persisted browser-solver `User-Agent` alongside `cf_clearance` cookies in `SessionStore` and lowered the Windows Edge solve window to `15 s`.
+
 v. 1.0.7 - 2026-12-04
 - **AdultHideout Core 1.0.6**: Updated Windows Core binaries (64-bit and 32-bit) as self-contained builds without an external `libwinpthread-1.dll` (resolving Windows 11 Smart App Control blocks) and running silently in the background without taskbar popups. Updated macOS Core binaries (Apple Silicon and Intel) with improved system runtime compatibility and ad-hoc signatures. Android and Linux binaries are unchanged.
 - **Watchdog Retry Cap**: Stop background daemon restarts after 5 consecutive unresponsive cycles so Kodi stays quiet if an OS policy blocks execution.
