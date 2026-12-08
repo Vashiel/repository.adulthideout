@@ -1,11 +1,14 @@
 # -*- coding: utf-8 -*-
+import contextlib
 import html
+import json
 import os
 import re
 import struct
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -241,6 +244,18 @@ class _PornHoarderCaptchaWindow(xbmcgui.WindowDialog):
             self.close()
 
 
+def _core_transport_bypass():
+    try:
+        from resources.lib.core_transport import bypass
+        return bypass()
+    except ImportError:
+        try:
+            from core_transport import bypass
+            return bypass()
+        except ImportError:
+            return contextlib.nullcontext()
+
+
 class _PornHoarderHlsProxy:
     def __init__(self, session, upstream_url, headers, host="127.0.0.1", port=0):
         self.session = session
@@ -251,15 +266,44 @@ class _PornHoarderHlsProxy:
         self.httpd = None
         self.thread = None
         self.local_url = None
+        self.last_activity = time.time()
+        self._active_requests = 0
+        self._activity_lock = threading.Lock()
+        self._shutting_down = False
+
+    def _touch_activity(self):
+        with self._activity_lock:
+            self.last_activity = time.time()
+
+    def is_active(self, idle_seconds=15.0):
+        if self._shutting_down or self.httpd is None:
+            return False
+        with self._activity_lock:
+            if self._active_requests > 0:
+                return True
+            return (time.time() - self.last_activity) < idle_seconds
 
     def start(self):
         controller = self
+        self._shutting_down = False
+        self._touch_activity()
 
         class Handler(BaseHTTPRequestHandler):
             server_version = "AHPornHoarderHLS/1.0"
 
             def log_message(self, fmt, *args):
                 return
+
+            def handle(self):
+                if controller._shutting_down:
+                    try:
+                        self.send_response(503)
+                        self.end_headers()
+                    except Exception:
+                        pass
+                    return
+                with _core_transport_bypass():
+                    super(Handler, self).handle()
 
             def do_GET(self):
                 controller._handle(self)
@@ -277,14 +321,21 @@ class _PornHoarderHlsProxy:
         return self.local_url
 
     def stop(self):
+        self._shutting_down = True
+        httpd = self.httpd
+        self.httpd = None
         try:
-            if self.httpd:
-                self.httpd.shutdown()
-                self.httpd.server_close()
+            if httpd:
+                httpd.shutdown()
+                httpd.server_close()
         except Exception:
             pass
 
     def _handle(self, handler):
+        with self._activity_lock:
+            self._active_requests += 1
+            self.last_activity = time.time()
+
         parsed = urllib.parse.urlparse(handler.path)
         upstream_url = urllib.parse.parse_qs(parsed.query).get("u", [self.upstream_url])[0]
         headers = dict(self.headers)
@@ -294,6 +345,7 @@ class _PornHoarderHlsProxy:
 
         try:
             response = self.session.get(upstream_url, headers=headers, timeout=30, allow_redirects=True)
+            self._touch_activity()
             content_type = response.headers.get("Content-Type", "")
             is_playlist = ".m3u8" in upstream_url or "mpegurl" in content_type.lower()
             body = response.content
@@ -350,6 +402,10 @@ class _PornHoarderHlsProxy:
                 handler.send_error(502, "Proxy error")
             except Exception:
                 pass
+        finally:
+            with self._activity_lock:
+                self._active_requests = max(0, self._active_requests - 1)
+                self.last_activity = time.time()
 
 
 class PornhoarderWebsite(BaseWebsite):
@@ -366,6 +422,7 @@ class PornhoarderWebsite(BaseWebsite):
         "dirtyvideo",
     ]
 
+    COOKIE_MAX_AGE = 24 * 3600
     SORT_OPTIONS = ["Latest", "Trending", "Random"]
     SORT_PATHS = {
         "Latest": "/search/?search=&sort=0",
@@ -384,6 +441,7 @@ class PornhoarderWebsite(BaseWebsite):
         self.ajax_search_url = "https://pornhoarder.tv/ajax_search.php"
         self.player_base = "https://pornhoarder.net"
         self.session = requests.Session()
+        self._load_cookies()
         # Lulu/TNMR HLS currently rejects cloudscraper's TLS/client fingerprint with 403,
         # while a plain requests session succeeds. Keep the HLS proxy on requests.
         self.hls_session = requests.Session()
@@ -734,6 +792,92 @@ class PornhoarderWebsite(BaseWebsite):
             return text[:180] or "Hoster file is no longer available"
         return ""
 
+    def _cookie_file_path(self):
+        return os.path.join(self._profile_path(), "pornhoarder_cookies.json")
+
+    def _load_cookies(self):
+        path = self._cookie_file_path()
+        if not os.path.exists(path):
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                payload = json.load(handle)
+            if not isinstance(payload, dict):
+                return
+            now = time.time()
+            saved_at = payload.get("saved_at")
+            session_stale = False
+            try:
+                session_stale = saved_at is None or (now - float(saved_at)) > self.COOKIE_MAX_AGE
+            except (TypeError, ValueError):
+                session_stale = True
+            for entry in payload.get("cookies") or []:
+                if not isinstance(entry, dict):
+                    continue
+                name = str(entry.get("name") or "")
+                value = str(entry.get("value") or "")
+                if not name or not value:
+                    continue
+                expires = entry.get("expires")
+                if expires is not None:
+                    try:
+                        if float(expires) < now:
+                            continue
+                    except (TypeError, ValueError):
+                        continue
+                elif session_stale:
+                    continue
+                domain = str(entry.get("domain") or "").strip() or "pornhoarder.net"
+                if "pornhoarder" not in domain.lower():
+                    continue
+                cookie_kwargs = {"path": entry.get("path") or "/"}
+                if domain:
+                    cookie_kwargs["domain"] = domain
+                if expires is not None:
+                    cookie_kwargs["expires"] = float(expires)
+                self.session.cookies.set(name, value, **cookie_kwargs)
+        except Exception:
+            pass
+
+    def _save_cookies(self):
+        now = time.time()
+        entries = []
+        try:
+            for cookie in self.session.cookies:
+                domain = (cookie.domain or "").strip()
+                if "pornhoarder" not in domain.lower():
+                    continue
+                if cookie.expires is not None and cookie.expires <= now:
+                    continue
+                entries.append(
+                    {
+                        "name": cookie.name,
+                        "value": cookie.value,
+                        "domain": domain,
+                        "path": cookie.path or "/",
+                        "expires": cookie.expires,
+                    }
+                )
+            if not entries:
+                return
+            profile_dir = self._profile_path()
+            if profile_dir and not os.path.exists(profile_dir):
+                os.makedirs(profile_dir)
+            path = self._cookie_file_path()
+            fd, tmp_path = tempfile.mkstemp(prefix="pornhoarder_cookies_", suffix=".tmp", dir=profile_dir)
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    json.dump({"saved_at": now, "cookies": entries}, handle)
+                os.replace(tmp_path, path)
+            except Exception:
+                try:
+                    if os.path.exists(tmp_path):
+                        os.remove(tmp_path)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+
     def _profile_path(self):
         try:
             path = xbmcaddon.Addon().getAddonInfo("profile")
@@ -853,6 +997,7 @@ class PornhoarderWebsite(BaseWebsite):
 
             current_html = self._make_request(player_url, referer=player_url, method="POST", data=data)
             if current_html and not self._is_captcha_page(current_html):
+                self._save_cookies()
                 return current_html
             if attempt == 0:
                 xbmcgui.Dialog().notification(
@@ -960,6 +1105,8 @@ class PornhoarderWebsite(BaseWebsite):
                 host_links = self._extract_host_links(player_html)
             if not host_links:
                 continue
+
+            self._save_cookies()
 
             for link in host_links:
                 if link not in all_host_links:

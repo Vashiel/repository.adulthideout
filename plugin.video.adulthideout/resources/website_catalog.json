@@ -4,6 +4,7 @@
   "taxonomy": {
     "content": {
       "general": [
+        "classicadultcinema",
         "deutschepornos",
         "ebalka26",
         "eporner",
@@ -1473,6 +1474,10 @@
     "javpog": {
       "catalog_id": 332,
       "introduced": "1.0.29"
+    },
+    "classicadultcinema": {
+      "catalog_id": 333,
+      "introduced": "1.0.31"
     }
   }
 }

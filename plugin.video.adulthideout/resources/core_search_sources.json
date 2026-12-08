@@ -268,6 +268,11 @@
 "search_url": "https://cherrygasp.com/search/{}/"
 },
 {
+"base_url": "https://classicadultcinema.com",
+"id": "classicadultcinema",
+"search_url": "https://classicadultcinema.com/all-catalog?q={}"
+},
+{
 "base_url": "https://cosplayporntube.com/",
 "id": "cosplayporntube",
 "profile": {
@@ -1730,7 +1735,7 @@
 {
 "base_url": "https://retroporngallery.com/",
 "id": "retroporngallery",
-"search_url": "https://retroporngallery.com/?s={}"
+"search_url": "https://retroporngallery.com/?keywords={}"
 },
 {
 "base_url": "https://rule34video.com",

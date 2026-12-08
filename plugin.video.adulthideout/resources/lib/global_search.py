@@ -122,7 +122,7 @@ SKIN_SEARCH_SOURCES = [
 BROAD_RELIABLE_SOURCES = [
     "3movs", "allowflash", "area51", "ashemaletube", "avjoy",
     "blackporn24", "blowjobspro", "boundhub", "bravoporn", "camgirlfap",
-    "chaturbate", "cumlouder", "daftporn", "darknessporn", "drtuber",
+    "chaturbate", "classicadultcinema", "cumlouder", "daftporn", "darknessporn", "drtuber",
     "efukt", "empflix", "epawg", "eporner", "familypornhd",
     "fpo", "freeomovie", "fullporner", "fullxcinema", "goporn",
     "hclips", "hdzog", "heavy_r", "heavyfetish", "hentaigasm",
@@ -233,7 +233,7 @@ SOURCE_PRESETS = [
         "xvideos", "xnxx", "eporner",
     ]),
     ("vintage", "Vintage / Classic", [
-        "tubepornclassic", "vintagepornfun", "myclassicp", "retropornarchives",
+        "classicadultcinema", "tubepornclassic", "vintagepornfun", "myclassicp", "retropornarchives",
         "retroporngallery", "vintagehunterporn", "vintageworldp", "pornhoarder", "fullxcinema",
         "eporner", "xhamster", "xvideos",
     ]),

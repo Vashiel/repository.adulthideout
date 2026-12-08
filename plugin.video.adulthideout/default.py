@@ -74,6 +74,7 @@ TYPE_LABEL_IDS = {
     "resolver": 30798,
 }
 WEBSITE_LABEL_OVERRIDES = {
+    "classicadultcinema": "ClassicAdultCinema",
     "deutschepornos": "Deutsche Pornos",
     "fulleroticmovies": "Full Erotic Movies",
     "giantessporn": "Giantess Porn",

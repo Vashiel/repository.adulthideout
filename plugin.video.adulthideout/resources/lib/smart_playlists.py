@@ -164,6 +164,7 @@ CHANNEL_POOLS = {
         ("txxx", None),
     ],
     "retro": [
+        ("classicadultcinema", None),
         ("vintagepornfun", None),
         ("tubepornclassic", None),
         ("myclassicp", None),

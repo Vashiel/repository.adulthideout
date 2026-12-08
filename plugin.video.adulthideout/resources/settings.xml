@@ -181,6 +181,7 @@
     <setting id="justporn_sort_by" type="enum" label="30004" values="Latest|Popular|Top Rated" default="0" visible="false" />
     <setting id="terebon_sort_by" type="enum" label="30004" values="Latest|Popular|Top Rated" default="0" visible="false" />
     <setting id="javpog_sort_by" type="enum" label="30004" values="Latest|Trending" default="0" visible="false" />
+    <setting id="classicadultcinema_sort_by" type="enum" label="30004" values="Latest|Most Viewed|Top Rated|All Catalog" default="0" visible="false" />
     <setting id="321tube_sort_by" type="enum" label="30004" values="Newest|Popular" default="0" visible="false" />
     <setting id="movie4days_sort_by" type="enum" label="30004" values="Newest|Popular" default="0" visible="false" />
     <setting id="porn4days_sort_by" type="enum" label="30004" values="Newest|Popular" default="0" visible="false" />
