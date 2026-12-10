@@ -26,28 +26,27 @@ To mark the end of the anniversary year, AdultHideout gets a new fanart: the Adu
 
 ---
 
-## Current Release: AdultHideout 1.0.30 "Breakwater"
+## Current Release: AdultHideout 1.0.31 "Landfall"
 
-**Released December 3, 2026**
+**Released December 10, 2026**
 
-Breakwater updates the AdultHideout Core engine for Android with updated request logic that restores access to several previously unavailable websites. It also adds a local HLS proxy for smoother playback, three new stream resolvers, a unified resolver registry across all supported websites, Issue #83 fixes, and catalog and playback repairs across the website list.
+Landfall expands managed downloads across all 314 VOD websites (everything except live cams), adds an optional pre-download confirmation dialog showing file size and free disk space, and pairs with the native AdultHideout Core 1.0.7 engine (fixing the Linux/LibreELEC zombie process leak from #84). It also adds ClassicAdultCinema and brings streaming, cookie, and HLS proxy fixes for SxyPrn, PornHoarder, PerfectGirls, and disguised-segment HLS streams.
 
-### AdultHideout Core 1.0.4
+### Universal VOD Downloads
 
-- **Updated Core logic on Android (64-bit & 32-bit):** Restores listings and playback on MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux keep their existing 1.0.3 Core builds.
+- **All 314 VOD websites enabled:** Sites without a custom download resolver now use a thread-safe playback stream capture fallback covering direct MP4, HLS and DASH streams, headers/cookies, proxy unwrapping, and explicit overrides for CamCaps, FreeOMovie, Hanime, JavHDPorn, MissAV, PerfectGirls, Rule34Video and X24Video. Live cam sites (Chaturbate, Stripchat) remain excluded.
+- **Pre-download confirmation & size check:** Before starting a download, AdultHideout shows the filename, exact file size (for direct MP4) or estimated size (for HLS), and available free disk space on local storage. Can be turned off anytime in Download settings.
+- **Hardened HLS & redirect handling:** Preserves site cookies across subdomain redirects (e.g., Neporn), automatically hands disguised HLS playlists served behind `.mp4` URLs (e.g., OK.xxx, PornHat, PerfectGirls) to FFmpeg, routes disguised HLS segment extensions (`.webp`, `.png`, `.js`, `.woff`, `.woff2`, `.jpg` fMP4) through the local HLS proxy, and carries local resolver proxies (`Perverzija`, `PervTube`, LoadVid, PornFlicks, XtremeStream) cleanly into the background worker.
 
-### Playback & Resolvers
+### New Website & Playback
 
-- **Local HLS proxy:** Playlists, keys and segments stream through a local proxy in Kodi's own process; LoadVid and the new PornFlicks, StreamCash and XtremeStream resolvers use it.
-- **Unified resolver registry:** One registry classifies player embeds, orders preferred resolvers and resolves the first working stream consistently across all supported websites (including LuluStream mirrors on PornHoarder, #83, plus `vixeo.io` and `vidply.com`), and the preferred-resolver setting selector works again.
+- **New website — ClassicAdultCinema:** Full catalog sorting (Latest, Most Viewed, Top Rated, All Catalog), pagination, search, CBC player decryption, and Global Search / Smart Streams integration.
+- **HLS Proxy & LuluStream:** Streams disguised `.woff`/`.woff2` MPEG-TS and `#EXT-X-MAP` fMP4 segments immediately without buffering stalls (fixing 30 s timeouts on `vidara.so`), normalizes unsolicited `HTTP 206` responses, and adds `/e/<id>` fallback in LuluStream.
+- **SxyPrn & PornHoarder:** SxyPrn automatically falls back between `sxyprn.net` and `sxyprn.com` and resolves hoster mirrors through the local HLS proxy; PornHoarder fixes premature HLS proxy timeouts, bypasses Core on HLS segments, and persists verified session cookies (24 h TTL) so the player CAPTCHA is not repeated on every video.
+- **More repairs:** Added missing download context menu entries on DrTuber and MissAV, fixed `\u0026` JSON-LD unescaping on Fuqster, cleaned pipe headers on Heavy-R, and updated RetroPornGallery Core search (`?keywords={}`).
+- **AdultHideout Core 1.0.7 (`service.adulthideout.core` 1.0.8):** Native in-process BoringSSL TLS/HTTP2 impersonation and bundled root certificates across all 9 platforms, eliminating the Linux/LibreELEC zombie process leak (#84), Windows taskbar popups, and external DLL dependencies.
 
-### Websites
-
-- **Clear error reporting:** Websites that block access report a clear error message instead of showing an empty list, with bounded request deadlines.
-- **SxyPrn (#83) & Search:** SxyPrn search page 2 fixed; RetroPornGallery search restored; YesPornVIP and YourDailyPornVideos search their published sitemaps; PornDoe falls back to its autocomplete API; PornHoarder lists every server page.
-- **Repaired:** Balbums, CamWhoresBay, FapNFuck, MyGoodPorn, Perverzija, PornBusy, PornEZ, PornTry, Siska, W1mp and WatchXXXFree.
-
-Full notes: [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
+Full notes: [Landfall 1.0.31](docs/releases/1.0.31-landfall.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
 
 ---
 
@@ -98,7 +97,7 @@ Install the **AdultHideout Repository** first so Kodi can receive AdultHideout, 
 
 Kodi may require **Unknown sources** to be enabled before installing the repository. The illustrated steps, update instructions and troubleshooting are available in the **[complete Installation guide](https://github.com/Vashiel/repository.adulthideout/wiki/Installation)**.
 
-After adding the repository, install **AdultHideout** from **Video add-ons**. Kodi automatically includes **AdultHideout Core Service**, which downloads the small (~3 MB) native engine matched to your device and starts it instantly. The optional **AdultHideout Diagnostics** companion is available under **Program add-ons**.
+After adding the repository, install **AdultHideout** from **Video add-ons**. Kodi automatically includes **AdultHideout Core Service**, which downloads the native engine (~10 MB) matched to your device and starts it instantly. The optional **AdultHideout Diagnostics** companion is available under **Program add-ons**.
 
 ## Help And Documentation
 
@@ -109,7 +108,7 @@ The official **[AdultHideout Wiki](https://github.com/Vashiel/repository.adulthi
 - **Issues:** [Bug reports and feature requests](https://github.com/Vashiel/repository.adulthideout/issues)
 - **Discussions:** [Announcements and community discussion](https://github.com/Vashiel/repository.adulthideout/discussions)
 - **Changelog:** [Complete release history](plugin.video.adulthideout/changelog.txt)
-- **Release notes:** [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
+- **Release notes:** [Landfall 1.0.31](docs/releases/1.0.31-landfall.md) · [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
 
 ## Disclaimer
 

@@ -94,14 +94,48 @@ def resolve(embed_url, referer, headers):
     out_headers.pop("Accept-Encoding", None)
     out_headers.pop("Accept-Language", None)
 
-    m = re.search(r'(https?://[^\s"\']+\.(?:mp4|m3u8)[^\s"\']*)', html, re.IGNORECASE)
-    if m:
-        return m.group(1).strip(), out_headers
-
-    unpacked = _unpack_packed_js(html)
-    if unpacked:
-        m = re.search(r'(https?://[^\s"\']+\.(?:mp4|m3u8)[^\s"\']*)', unpacked, re.IGNORECASE)
+    def _extract_stream(page_html):
+        if not page_html:
+            return ""
+        m = re.search(r'(https?://[^\s"\']+\.(?:mp4|m3u8)[^\s"\']*)', page_html, re.IGNORECASE)
         if m:
-            return m.group(1).strip(), out_headers
+            return m.group(1).strip()
+        unpacked = _unpack_packed_js(page_html)
+        if unpacked:
+            m = re.search(r'(https?://[^\s"\']+\.(?:mp4|m3u8)[^\s"\']*)', unpacked, re.IGNORECASE)
+            if m:
+                return m.group(1).strip()
+        return ""
 
+    stream_url = _extract_stream(html)
+    if stream_url:
+        return stream_url, out_headers
+
+    path = parsed.path or ""
+    if path and not path.startswith(("/e/", "/embed/")):
+        embed_fallback = f"{origin}/e/{path.lstrip('/')}"
+        fallback_html = ""
+        try:
+            with bypass():
+                session = requests.Session()
+                resp = session.get(embed_fallback, headers=req_headers, timeout=15)
+            if resp.status_code == 200:
+                fallback_html = resp.text
+        except Exception:
+            fallback_html = ""
+        if not fallback_html:
+            headers["Referer"] = embed_fallback
+            fallback_html = http_get(embed_fallback, headers=headers)
+        stream_url = _extract_stream(fallback_html)
+        if stream_url:
+            return stream_url, out_headers
+
+    try:
+        import xbmc
+        xbmc.log(
+            "[AdultHideout][lulustream] No stream found for {} (html_len={})".format(embed_url, len(html or "")),
+            xbmc.LOGWARNING,
+        )
+    except Exception:
+        pass
     return "", headers

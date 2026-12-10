@@ -1399,6 +1399,7 @@ class ProxyController:
         return self.local_url
 
     def stop(self, timeout=1.0):
+        self._stopped = True
         try:
             if self.httpd:
                 # 1. Zuerst das shutting_down Flag setzen
@@ -1557,7 +1558,7 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
         with bypass():
             super().handle()
 
-    def _proxy_url(self, resource_url, parent_url="", is_variant=False, is_media_playlist=False, is_map=False):
+    def _proxy_url(self, resource_url, parent_url="", is_variant=False, is_media_playlist=False, is_map=False, is_fmp4=False):
         if self.controller.preserve_query and parent_url:
             parent_query = urllib.parse.urlparse(parent_url).query
             parsed_resource = urllib.parse.urlparse(resource_url)
@@ -1569,7 +1570,10 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
         if is_variant or is_media_playlist or resource_file.endswith(".m3u8"):
             resource_path = "/playlist.m3u8"
             ext_param = ""
-        elif is_map or resource_file.endswith((".m4s", ".mp4", ".m4f", ".woff", ".woff2")):
+        elif is_map or is_fmp4 or resource_file.endswith((".m4s", ".mp4", ".m4f")) or (
+            resource_file.endswith((".woff", ".woff2"))
+            and not getattr(self.controller, "woff_is_ts", False)
+        ):
             resource_path = "/resource.m4s"
             ext_param = "&ext=.m4s"
         else:
@@ -1586,6 +1590,7 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
     def _rewrite_playlist(self, playlist, base_url):
         lines = []
         previous_tag = ""
+        has_map = "#EXT-X-MAP" in (playlist or "")
         for raw_line in playlist.splitlines():
             sline = raw_line.strip()
             if not sline:
@@ -1615,7 +1620,12 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
             resource_url = urllib.parse.urljoin(base_url, sline)
             is_variant = previous_tag.startswith("#EXT-X-STREAM-INF")
             lines.append(
-                self._proxy_url(resource_url, parent_url=base_url, is_variant=is_variant)
+                self._proxy_url(
+                    resource_url,
+                    parent_url=base_url,
+                    is_variant=is_variant,
+                    is_fmp4=(has_map and not is_variant),
+                )
             )
             previous_tag = sline
         return "\n".join(lines).encode("utf-8")
@@ -1624,24 +1634,31 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
         if getattr(self.server, '_shutting_down', False):
             self.send_error(503, "Service shutting down")
             return
-            
-        if self.controller:
-            self.controller.last_activity = time.time()
+
+        ctrl = self.controller
+        if ctrl:
+            lock = getattr(ctrl, "_activity_lock", None)
+            if lock:
+                with lock:
+                    ctrl._active_requests = getattr(ctrl, "_active_requests", 0) + 1
+                    ctrl.last_activity = time.time()
+            else:
+                ctrl.last_activity = time.time()
 
         parsed = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(parsed.query)
-        
-        headers = dict(getattr(self.controller, "headers", {}) or {})
+
+        headers = dict(getattr(ctrl, "headers", {}) or {})
         headers.setdefault("User-Agent", _DEFAULT_UA)
         headers.setdefault("Accept", "*/*")
-        
+
         try:
             if parsed.path in ("/playlist.m3u8", "/resource", "/resource.ts", "/resource.m4s"):
                 url = query.get("url", [""])[0]
                 if parsed.path == "/playlist.m3u8" and not url:
-                    custom_master = getattr(self.controller, "custom_master_playlist", None)
+                    custom_master = getattr(ctrl, "custom_master_playlist", None)
                     if custom_master:
-                        content = self._rewrite_playlist(custom_master, getattr(self.controller, "master_url", ""))
+                        content = self._rewrite_playlist(custom_master, getattr(ctrl, "master_url", ""))
                         self.send_response(200)
                         self.send_header("Content-Type", "application/vnd.apple.mpegurl")
                         self.send_header("Content-Length", str(len(content)))
@@ -1649,75 +1666,158 @@ class _HlsProxyHandler(BaseHTTPRequestHandler):
                         self.end_headers()
                         self.wfile.write(content)
                         return
-                    url = getattr(self.controller, "master_url", "")
+                    url = getattr(ctrl, "master_url", "")
                 if not url:
                     self.send_error(400, "Missing URL")
                     return
                 if urllib.parse.urlparse(url).netloc.lower().endswith("googleusercontent.com"):
                     headers["Referer"] = "https://turboviplay.com/"
                     headers.pop("Origin", None)
-                session = getattr(self.controller, "session", None) or requests
-                with self.controller.request_lock:
-                    res = session.get(url, headers=headers, timeout=20)
-                res.raise_for_status()
+                client_range = self.headers.get("Range")
+                if client_range:
+                    headers["Range"] = client_range
+                session = getattr(ctrl, "session", None) or requests
 
-                if res.content.startswith(b"#EXTM3U"):
-                    playlist = res.content.decode("utf-8", "replace")
-                    content = self._rewrite_playlist(playlist, url)
+                if parsed.path == "/playlist.m3u8":
+                    with ctrl.request_lock:
+                        res = session.get(url, headers=headers, timeout=20)
+                    res.raise_for_status()
+                    if res.content.lstrip().startswith(b"#EXTM3U"):
+                        playlist = res.content.decode("utf-8", "replace")
+                        content = self._rewrite_playlist(playlist, url)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                        self.send_header("Content-Length", str(len(content)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(content)
+                        return
+                    content = res.content
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                    self.send_header("Content-Type", res.headers.get("Content-Type", "application/octet-stream"))
                     self.send_header("Content-Length", str(len(content)))
                     self.send_header("Cache-Control", "no-store")
                     self.end_headers()
                     self.wfile.write(content)
                     return
 
-                content = res.content
-                if content.startswith(b"\x89PNG\r\n\x1a\n"):
-                    pos = 8
-                    while pos + 12 <= len(content):
-                        chunk_size = int.from_bytes(content[pos:pos + 4], "big")
-                        chunk_type = content[pos + 4:pos + 8]
-                        pos += chunk_size + 12
-                        if chunk_type == b"IEND":
-                            content = content[pos:]
-                            break
-                    for offset in range(min(4096, max(0, len(content) - 376))):
-                        if (
-                            content[offset] == 0x47
-                            and content[offset + 188] == 0x47
-                            and content[offset + 376] == 0x47
-                        ):
-                            content = content[offset:]
+                res = session.get(url, headers=headers, timeout=(10, 30), stream=True)
+                try:
+                    res.raise_for_status()
+                    chunk_iter = res.iter_content(chunk_size=32768)
+                    first_chunk = b""
+                    for part in chunk_iter:
+                        if part:
+                            first_chunk = part
                             break
 
-                content_type = res.headers.get("Content-Type", "video/mp2t")
-                is_ts_sync = (
-                    len(content) >= 377
-                    and content[0] == 0x47
-                    and content[188] == 0x47
-                    and content[376] == 0x47
-                )
-                if is_ts_sync or parsed.path == "/resource.ts":
-                    if not content_type or not content_type.startswith("video/") or "image" in content_type.lower():
-                        content_type = "video/mp2t"
-                elif parsed.path == "/resource.m4s":
-                    if not content_type or not content_type.startswith(("video/", "audio/")):
-                        content_type = "video/mp4"
-                self.send_response(200)
-                self.send_header("Content-Type", content_type)
-                self.send_header("Content-Length", str(len(content)))
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(content)
+                    if first_chunk.lstrip().startswith(b"#EXTM3U"):
+                        rest = b"".join(part for part in chunk_iter if part)
+                        playlist = (first_chunk + rest).decode("utf-8", "replace")
+                        content = self._rewrite_playlist(playlist, url)
+                        self.send_response(200)
+                        self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                        self.send_header("Content-Length", str(len(content)))
+                        self.send_header("Cache-Control", "no-store")
+                        self.end_headers()
+                        self.wfile.write(content)
+                        return
+
+                    png_stripped = False
+                    if first_chunk.startswith(b"\x89PNG\r\n\x1a\n"):
+                        buf = bytearray(first_chunk)
+                        while b"IEND" not in buf and len(buf) < 262144:
+                            nxt = next(chunk_iter, None)
+                            if nxt is None:
+                                break
+                            if nxt:
+                                buf.extend(nxt)
+                        pos = 8
+                        stripped = bytes(buf)
+                        while pos + 12 <= len(stripped):
+                            chunk_size = int.from_bytes(stripped[pos:pos + 4], "big")
+                            chunk_type = stripped[pos + 4:pos + 8]
+                            pos += chunk_size + 12
+                            if chunk_type == b"IEND":
+                                stripped = stripped[pos:]
+                                break
+                        for offset in range(min(4096, max(0, len(stripped) - 376))):
+                            if (
+                                stripped[offset] == 0x47
+                                and stripped[offset + 188] == 0x47
+                                and stripped[offset + 376] == 0x47
+                            ):
+                                stripped = stripped[offset:]
+                                break
+                        first_chunk = stripped
+                        png_stripped = True
+
+                    content_type = res.headers.get("Content-Type", "video/mp2t")
+                    ct_lower = content_type.lower()
+                    is_ts_sync = (
+                        len(first_chunk) >= 377
+                        and first_chunk[0] == 0x47
+                        and first_chunk[188] == 0x47
+                        and first_chunk[376] == 0x47
+                    )
+                    is_fmp4_box = len(first_chunk) >= 8 and first_chunk[4:8] in (b"ftyp", b"styp", b"moof", b"sidx")
+                    if is_ts_sync or (parsed.path == "/resource.ts" and not is_fmp4_box):
+                        if not content_type or not ct_lower.startswith("video/") or "image" in ct_lower or "font" in ct_lower:
+                            content_type = "video/mp2t"
+                    elif parsed.path == "/resource.m4s" or is_fmp4_box:
+                        if not content_type or not ct_lower.startswith(("video/", "audio/")):
+                            content_type = "video/mp4"
+
+                    out_status = 206 if (client_range and res.status_code == 206) else 200
+                    self.send_response(out_status)
+                    self.send_header("Content-Type", content_type)
+                    if out_status == 206:
+                        crange = res.headers.get("Content-Range")
+                        if crange:
+                            self.send_header("Content-Range", crange)
+                    ce = (res.headers.get("Content-Encoding") or "").strip().lower()
+                    clen = res.headers.get("Content-Length")
+                    if not png_stripped and ce in ("", "identity") and clen and clen.isdigit() and int(clen) > 0:
+                        self.send_header("Content-Length", clen)
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+
+                    if first_chunk:
+                        self.wfile.write(first_chunk)
+                    if ctrl:
+                        ctrl.last_activity = time.time()
+                    for part in chunk_iter:
+                        if getattr(self.server, '_shutting_down', False):
+                            break
+                        if part:
+                            self.wfile.write(part)
+                            if ctrl:
+                                ctrl.last_activity = time.time()
+                finally:
+                    try:
+                        res.close()
+                    except Exception:
+                        pass
             else:
                 self.send_error(404, "Not Found")
+        except (BrokenPipeError, ConnectionResetError):
+            pass
         except Exception as e:
             xbmc.log(f"[AHHlsProxy] Handler error for {self.path}: {e}", xbmc.LOGERROR)
             try:
                 self.send_error(502, f"Proxy error: {e}")
             except Exception:
                 pass
+        finally:
+            if ctrl:
+                lock = getattr(ctrl, "_activity_lock", None)
+                if lock:
+                    with lock:
+                        ctrl._active_requests = max(0, getattr(ctrl, "_active_requests", 1) - 1)
+                        ctrl.last_activity = time.time()
+                else:
+                    ctrl.last_activity = time.time()
 
 
 class HlsProxyController:
@@ -1744,24 +1844,53 @@ class HlsProxyController:
         self.thread = None
         self.local_url = None
         self.last_activity = time.time()
+        self.woff_is_ts = False
+        self._active_requests = 0
+        self._activity_lock = threading.Lock()
+        self._stopped = False
 
     def is_active(self, idle_seconds=15.0):
+        if self._stopped:
+            return False
         if self.httpd is None:
             return True
-        return (time.time() - self.last_activity) < idle_seconds
+        with self._activity_lock:
+            if self._active_requests > 0:
+                return True
+            return (time.time() - self.last_activity) < idle_seconds
 
     def start(self):
         use_local = self.force_local
         lower_master = (self.master_url or "").lower().split("?", 1)[0]
         if lower_master.endswith(".txt") or "/play-tt/" in lower_master:
             use_local = True
+        if (self.headers or {}).get("Origin"):
+            use_local = True
 
         try:
-            response = self.session.get(self.master_url, headers=self.headers, timeout=10)
+            from resources.lib.core_transport import bypass
+        except ImportError:
+            try:
+                from core_transport import bypass
+            except ImportError:
+                import contextlib
+                bypass = contextlib.nullcontext
+
+        disguised_markers = (
+            ".woff", ".woff2", ".png", ".jpg", ".jpeg", ".webp",
+            ".gif", ".ico", ".html", ".css", ".js", ".txt",
+        )
+
+        try:
+            with bypass():
+                response = self.session.get(self.master_url, headers=self.headers, timeout=10)
             response.raise_for_status()
             text = response.content.decode("utf-8", "replace")
-            if "#EXT-X-MAP" in text or ".woff" in text.lower():
+            lower_text = text.lower()
+            if "#EXT-X-MAP" in text or any(marker in lower_text for marker in disguised_markers):
                 use_local = True
+            if ".woff" in lower_text and "#EXT-X-MAP" not in text:
+                self.woff_is_ts = True
             if "#EXT-X-STREAM-INF" in text:
                 has_media_group = "#EXT-X-MEDIA:" in text
                 quality_variants = []
@@ -1816,6 +1945,20 @@ class HlsProxyController:
                     else:
                         self.master_url = selected
                         xbmc.log(f"[AHHlsProxy] Master flattened to preferred quality variant: {selected}", xbmc.LOGINFO)
+                        try:
+                            with bypass():
+                                var_resp = self.session.get(selected, headers=self.headers, timeout=10)
+                            if var_resp.status_code == 200 and var_resp.content.lstrip().startswith(b"#EXTM3U"):
+                                var_text = var_resp.content.decode("utf-8", "replace")
+                                lower_var = var_text.lower()
+                                if "#EXT-X-MAP" in var_text or any(marker in lower_var for marker in disguised_markers):
+                                    use_local = True
+                                if ".woff" in lower_var and "#EXT-X-MAP" not in var_text:
+                                    self.woff_is_ts = True
+                                if "#EXT-X-ENDLIST" in var_text or "#EXT-X-PLAYLIST-TYPE:VOD" in var_text:
+                                    self.custom_master_playlist = var_text
+                        except Exception as var_exc:
+                            xbmc.log(f"[AHHlsProxy] Variant inspect skipped: {var_exc}", xbmc.LOGDEBUG)
         except Exception as exc:
             xbmc.log(f"[AHHlsProxy] Master flatten skipped: {exc}", xbmc.LOGDEBUG)
 
@@ -1843,7 +1986,8 @@ class HlsProxyController:
         self.local_url = "http://{}:{}/playlist.m3u8".format(self.host, self.port)
         xbmc.log(f"[AHHlsProxy] Started on {self.local_url}", xbmc.LOGINFO)
         try:
-            probe = urllib.request.urlopen(self.local_url, timeout=5)
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            probe = opener.open(self.local_url, timeout=5)
             prefix = probe.read(7)
             probe.close()
             if prefix != b"#EXTM3U":
@@ -1854,6 +1998,7 @@ class HlsProxyController:
         return self.local_url
 
     def stop(self, timeout=1.0):
+        self._stopped = True
         try:
             if self.httpd:
                 self.httpd._shutting_down = True

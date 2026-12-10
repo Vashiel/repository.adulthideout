@@ -260,6 +260,22 @@ class JavhdpornWebsite(BaseWebsite):
             return
         self.process_content(self.search_url.format(urllib.parse.quote_plus(query.strip())))
 
+    def resolve_recording_stream(self, url):
+        try:
+            stream_url, headers = javhdporn_resolver.resolve(url, referer=self.base_url)
+        except Exception as exc:
+            self.logger.error("[JavHDPorn] Download resolve failed for %s: %s", url, exc)
+            return None
+        if not stream_url:
+            return None
+        is_hls = ".m3u8" in stream_url.lower()
+        return {
+            "url": stream_url,
+            "headers": headers or {},
+            "extension": "m3u8" if is_hls else "mp4",
+            "hls_proxy": is_hls,
+        }
+
     def play_video(self, url):
         try:
             stream_url, headers = javhdporn_resolver.resolve(url, referer=self.base_url)

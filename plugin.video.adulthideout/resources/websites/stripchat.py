@@ -14,6 +14,7 @@ from resources.lib.base_website import BaseWebsite
 
 
 class StripchatWebsite(BaseWebsite):
+    supports_download = False
     API_URL = "https://stripchat.com/api/external/v4/widget"
     LIST_PREFIX = "STRIPCHAT_LIST:"
     PLAY_PREFIX = "STRIPCHAT_PLAY:"

@@ -436,7 +436,7 @@ class SxyPrnWebsite(BaseWebsite):
                     from resources.lib.proxy_utils import HlsProxyController, PlaybackGuard
 
                     controller = HlsProxyController(
-                        play_url, headers=stream_headers or {}, session=session
+                        play_url, headers=stream_headers or {}, session=session, force_local=True
                     )
                     play_url = controller.start()
                     PlaybackGuard(xbmc.Player(), xbmc.Monitor(), play_url, controller).start()
@@ -453,6 +453,9 @@ class SxyPrnWebsite(BaseWebsite):
                         encoded_headers = urllib.parse.urlencode(stream_headers or {})
                         item.setProperty("inputstream.adaptive.manifest_headers", encoded_headers)
                         item.setProperty("inputstream.adaptive.stream_headers", encoded_headers)
+                    elif xbmc.getCondVisibility("System.HasAddon(inputstream.adaptive)"):
+                        item.setProperty("inputstream", "inputstream.adaptive")
+                        item.setProperty("inputstream.adaptive.manifest_type", "hls")
                 else:
                     item.setMimeType("video/mp4")
                 item.setContentLookup(False)

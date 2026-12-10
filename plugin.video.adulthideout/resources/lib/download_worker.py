@@ -5,6 +5,7 @@ import importlib.util
 import subprocess
 import sys
 import time
+import urllib.parse
 
 import xbmc
 
@@ -87,89 +88,274 @@ def _cancelled(job_id, run_token):
     )
 
 
+def _session_for_download(requests_mod, stream_url, headers):
+    session = requests_mod.Session()
+    req_headers = dict(headers or {})
+    cookie_key = next((k for k in req_headers if str(k).lower() == "cookie"), None)
+    if cookie_key:
+        cookie_raw = req_headers.pop(cookie_key) or ""
+        host = (urllib.parse.urlparse(stream_url or "").hostname or "").lower()
+        parts = host.split(".")
+        is_ip = all(p.isdigit() for p in parts) if parts else True
+        domain = ("." + ".".join(parts[-2:])) if (len(parts) >= 2 and not is_ip) else host
+        for pair in str(cookie_raw).split(";"):
+            name, sep, value = pair.strip().partition("=")
+            if sep and name:
+                kwargs = {"path": "/"}
+                if domain:
+                    kwargs["domain"] = domain
+                session.cookies.set(name, value, **kwargs)
+    return session, req_headers
+
+
+_STANDARD_HLS_EXTS = frozenset({
+    "", ".ts", ".m4s", ".mp4", ".m4a", ".m4v", ".aac", ".vtt", ".webvtt",
+    ".fmp4", ".cmfv", ".cmfa", ".ac3", ".ec3", ".mp3", ".key", ".m3u8", ".mpeg", ".mpg",
+})
+
+
+def _needs_hls_proxy(requests_mod, stream_url, headers, preserve_query=False):
+    lowered = (stream_url or "").lower().split("?", 1)[0]
+    if ".mpd" in lowered:
+        return False
+    if lowered.endswith(".txt"):
+        return True
+    try:
+        from resources.lib.core_transport import bypass
+    except Exception:
+        import contextlib
+        bypass = contextlib.nullcontext
+
+    session, req_headers = _session_for_download(requests_mod, stream_url, headers)
+    try:
+        with bypass():
+            resp = session.get(stream_url, headers=req_headers, timeout=(10, 15), allow_redirects=True)
+            if resp.status_code not in (200, 206):
+                return False
+            text = resp.text or ""
+            if not text.lstrip().startswith("#EXTM3U"):
+                return False
+            media_text = text
+            media_url = getattr(resp, "url", None) or stream_url
+            if "#EXT-X-STREAM-INF" in text:
+                lines = [line.strip() for line in text.splitlines() if line.strip()]
+                variant_uri = None
+                for idx, line in enumerate(lines):
+                    if line.startswith("#EXT-X-STREAM-INF"):
+                        for next_idx in range(idx + 1, len(lines)):
+                            if not lines[next_idx].startswith("#"):
+                                variant_uri = lines[next_idx]
+                                break
+                        if variant_uri:
+                            break
+                if variant_uri:
+                    variant_url = urllib.parse.urljoin(media_url, variant_uri)
+                    if preserve_query:
+                        pq = urllib.parse.urlparse(media_url).query
+                        vp = urllib.parse.urlparse(variant_url)
+                        if pq and not vp.query:
+                            variant_url = urllib.parse.urlunparse(vp._replace(query=pq))
+                    vr = session.get(variant_url, headers=req_headers, timeout=(10, 15), allow_redirects=True)
+                    if vr.status_code in (200, 206) and (vr.text or "").lstrip().startswith("#EXTM3U"):
+                        media_text = vr.text
+                        media_url = getattr(vr, "url", None) or variant_url
+
+            checked = 0
+            for raw_line in media_text.splitlines():
+                sline = raw_line.strip()
+                if not sline:
+                    continue
+                if sline.startswith("#EXT-X-MAP"):
+                    import re
+                    m = re.search(r'URI="([^"]+)"', sline)
+                    if m:
+                        map_ext = os.path.splitext(urllib.parse.urlparse(urllib.parse.urljoin(media_url, m.group(1))).path.lower())[1]
+                        if map_ext not in _STANDARD_HLS_EXTS:
+                            return True
+                    continue
+                if sline.startswith("#"):
+                    continue
+                seg_ext = os.path.splitext(urllib.parse.urlparse(urllib.parse.urljoin(media_url, sline)).path.lower())[1]
+                if seg_ext not in _STANDARD_HLS_EXTS:
+                    return True
+                checked += 1
+                if checked >= 5:
+                    break
+            return False
+    except Exception:
+        return False
+    finally:
+        try:
+            session.close()
+        except Exception:
+            pass
+
+
 def _run_internal(job, run_token, progress=None):
     try:
         import requests
     except ImportError:
         from resources.lib.vendor import requests
 
+    try:
+        from resources.lib.core_transport import _install_browser_tls
+        _install_browser_tls()
+    except Exception:
+        pass
+
     path = download_manager.staging_path(job)
     existing = os.path.getsize(path) if os.path.exists(path) else 0
-    headers = dict(job.get("headers") or {})
+    session, headers = _session_for_download(requests, job["stream_url"], job.get("headers") or {})
     if existing:
         headers["Range"] = "bytes={}-".format(existing)
-    response = requests.get(job["stream_url"], headers=headers, stream=True, timeout=(20, 45), allow_redirects=True)
-    if existing and response.status_code == 416:
-        content_range = response.headers.get("Content-Range", "")
-        response.close()
-        try:
-            remote_size = int(content_range.rsplit("/", 1)[-1])
-        except (TypeError, ValueError):
-            remote_size = 0
-        if remote_size and existing == remote_size:
-            changes = {"downloaded": existing, "total": remote_size, "progress": 100, "speed": 0, "eta": 0}
-            download_manager.update_job_for_run(job["id"], run_token, **changes)
-            if progress:
-                progress.update(dict(job, **changes), 100)
-            return path
+    try:
+        response = session.get(job["stream_url"], headers=headers, stream=True, timeout=(20, 45), allow_redirects=True)
+        if existing and response.status_code == 416:
+            content_range = response.headers.get("Content-Range", "")
+            response.close()
+            try:
+                remote_size = int(content_range.rsplit("/", 1)[-1])
+            except (TypeError, ValueError):
+                remote_size = 0
+            if remote_size and existing == remote_size:
+                changes = {"downloaded": existing, "total": remote_size, "progress": 100, "speed": 0, "eta": 0}
+                download_manager.update_job_for_run(job["id"], run_token, **changes)
+                if progress:
+                    progress.update(dict(job, **changes), 100)
+                return path
 
-        # The server rejected this resume offset. Keep the job usable by
-        # requesting the complete file again instead of failing permanently.
-        headers.pop("Range", None)
-        existing = 0
-        response = requests.get(job["stream_url"], headers=headers, stream=True, timeout=(20, 45), allow_redirects=True)
-    response.raise_for_status()
-    if existing and response.status_code != 206:
-        existing = 0
-    mode = "ab" if existing else "wb"
-    total = int(response.headers.get("Content-Length") or 0) + existing
-    done = existing
-    last_update = 0
-    started = time.time()
-    with open(path, mode) as output:
-        for chunk in response.iter_content(chunk_size=256 * 1024):
-            if _cancelled(job["id"], run_token):
-                response.close()
-                return None
-            if not chunk:
-                continue
-            output.write(chunk)
-            done += len(chunk)
-            now = time.time()
-            if now - last_update >= 1:
-                percent = int(done * 100 / total) if total else 0
-                elapsed = max(0.1, now - started)
-                speed = int(max(0, done - existing) / elapsed)
-                eta = int(max(0, total - done) / speed) if speed and total else 0
-                changes = {"downloaded": done, "total": total, "progress": percent, "speed": speed, "eta": eta}
-                current = download_manager.update_job_for_run(job["id"], run_token, **changes)
-                if current and progress:
-                    progress.update(current, percent)
-                last_update = now
-    response.close()
-    current = download_manager.update_job_for_run(job["id"], run_token, downloaded=done, total=total, progress=100, eta=0)
-    if current and progress:
-        progress.update(current, 100)
-    return path
+            # The server rejected this resume offset. Keep the job usable by
+            # requesting the complete file again instead of failing permanently.
+            headers.pop("Range", None)
+            existing = 0
+            response = session.get(job["stream_url"], headers=headers, stream=True, timeout=(20, 45), allow_redirects=True)
+        response.raise_for_status()
+        if existing and response.status_code != 206:
+            existing = 0
+        chunk_iter = response.iter_content(chunk_size=256 * 1024)
+        first_chunk = b""
+        for part in chunk_iter:
+            if part:
+                first_chunk = part
+                break
+
+        ct = (response.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+        head_low = first_chunk.lstrip()[:512].lower()
+        if existing == 0 and (
+            "mpegurl" in ct
+            or "dash+xml" in ct
+            or first_chunk.lstrip().startswith(b"#EXTM3U")
+            or b"<mpd" in head_low
+        ):
+            resolved_stream_url = getattr(response, "url", None) or job["stream_url"]
+            response.close()
+            session.close()
+            if not download_manager.ffmpeg_path():
+                raise RuntimeError(download_manager._addon().getLocalizedString(30661) or "HLS downloads require FFmpeg.")
+            hls_job = dict(job)
+            hls_job["backend"] = "ffmpeg"
+            hls_job["stream_url"] = resolved_stream_url
+            hls_job["extension"] = "mp4"
+            download_manager.update_job_for_run(
+                job["id"],
+                run_token,
+                backend="ffmpeg",
+                stream_url=resolved_stream_url,
+            )
+            return _run_ffmpeg(hls_job, run_token, progress)
+
+        mode = "ab" if existing else "wb"
+        total = int(response.headers.get("Content-Length") or 0) + existing
+        done = existing
+        last_update = 0
+        started = time.time()
+        with open(path, mode) as output:
+            if first_chunk:
+                if _cancelled(job["id"], run_token):
+                    response.close()
+                    return None
+                output.write(first_chunk)
+                done += len(first_chunk)
+            for chunk in chunk_iter:
+                if _cancelled(job["id"], run_token):
+                    response.close()
+                    return None
+                if not chunk:
+                    continue
+                output.write(chunk)
+                done += len(chunk)
+                now = time.time()
+                if now - last_update >= 1:
+                    percent = int(done * 100 / total) if total else 0
+                    elapsed = max(0.1, now - started)
+                    speed = int(max(0, done - existing) / elapsed)
+                    eta = int(max(0, total - done) / speed) if speed and total else 0
+                    changes = {"downloaded": done, "total": total, "progress": percent, "speed": speed, "eta": eta}
+                    current = download_manager.update_job_for_run(job["id"], run_token, **changes)
+                    if current and progress:
+                        progress.update(current, percent)
+                    last_update = now
+        response.close()
+        current = download_manager.update_job_for_run(job["id"], run_token, downloaded=done, total=total, progress=100, eta=0)
+        if current and progress:
+            progress.update(current, 100)
+        return path
+    finally:
+        try:
+            session.close()
+        except Exception:
+            pass
 
 
 def _run_ffmpeg(job, run_token, progress=None):
+    try:
+        import requests
+    except ImportError:
+        from resources.lib.vendor import requests
+
+    try:
+        from resources.lib.core_transport import _install_browser_tls
+        _install_browser_tls()
+    except Exception:
+        pass
+
     path = download_manager.staging_path(job)
     log_path = path + ".log"
     controller = None
+    proxy_session = None
     ffmpeg_job = job
     try:
-        if job.get("hls_proxy"):
-            import proxy_utils
+        if job.get("local_hls_spec"):
+            from resources.lib.resolvers import local_hls_proxy
 
-            controller = proxy_utils.HlsProxyController(
+            controller, local_url = local_hls_proxy.start_proxy_from_spec(job["local_hls_spec"])
+            ffmpeg_job = dict(job)
+            ffmpeg_job["stream_url"] = local_url
+            ffmpeg_job["headers"] = {}
+        else:
+            use_hls_proxy = bool(job.get("hls_proxy")) or _needs_hls_proxy(
+                requests,
                 job["stream_url"],
-                headers=job.get("headers") or {},
+                job.get("headers") or {},
                 preserve_query=job.get("preserve_query", False),
             )
-            ffmpeg_job = dict(job)
-            ffmpeg_job["stream_url"] = controller.start()
-            ffmpeg_job["headers"] = {}
+            if use_hls_proxy:
+                try:
+                    from resources.lib import proxy_utils
+                except ImportError:
+                    import proxy_utils
+
+                proxy_session, proxy_headers = _session_for_download(requests, job["stream_url"], job.get("headers") or {})
+                controller = proxy_utils.HlsProxyController(
+                    job["stream_url"],
+                    headers=proxy_headers,
+                    session=proxy_session,
+                    preserve_query=job.get("preserve_query", False),
+                    force_local=True,
+                )
+                ffmpeg_job = dict(job)
+                ffmpeg_job["stream_url"] = controller.start()
+                ffmpeg_job["headers"] = {}
 
         command = download_manager.build_ffmpeg_command(ffmpeg_job, path)
         startupinfo, creationflags = download_manager.hidden_process_options()
@@ -204,6 +390,11 @@ def _run_ffmpeg(job, run_token, progress=None):
     finally:
         if controller:
             controller.stop()
+        if proxy_session is not None:
+            try:
+                proxy_session.close()
+            except Exception:
+                pass
 
 
 def run(job_id, run_token=""):

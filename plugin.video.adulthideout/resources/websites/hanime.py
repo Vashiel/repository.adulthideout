@@ -696,6 +696,32 @@ class Hanime(BaseWebsite):
             xbmc.log(f"{_LOG}: Cloudscraper proxy failed: {exc}", xbmc.LOGERROR)
             return False
 
+    def resolve_recording_stream(self, url):
+        main_page_html = self._get_html(url)
+        if not main_page_html:
+            return None
+        stream_url, _ = self._resolve_stream_url(url, main_page_html)
+        if not stream_url:
+            return None
+        is_hls = ".m3u8" in stream_url.lower()
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/145.0.0.0 Safari/537.36"
+            ),
+            "Accept": "*/*",
+            "Referer": "https://nhplayer.com/",
+            "Origin": "https://nhplayer.com",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        return {
+            "url": stream_url,
+            "headers": headers,
+            "extension": "m3u8" if is_hls else "mp4",
+            "hls_proxy": is_hls,
+        }
+
     def play_video(self, url):
         main_page_html = self._get_html(url)
         if not main_page_html:

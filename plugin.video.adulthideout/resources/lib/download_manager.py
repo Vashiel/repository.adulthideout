@@ -238,7 +238,7 @@ _DOWNLOAD_SUPPORT = {}
 
 
 def site_supports_download(name):
-    # Same test base_website uses: the site must override resolve_recording_stream.
+    # Same test base_website uses: the site must not opt out via supports_download = False.
     key = (name or "").strip().lower()
     if not key:
         return False
@@ -255,7 +255,7 @@ def site_supports_download(name):
                     and candidate is not BaseWebsite
                     and candidate.__module__ == module.__name__
                 ):
-                    supported = candidate.resolve_recording_stream is not BaseWebsite.resolve_recording_stream
+                    supported = bool(getattr(candidate, "supports_download", True))
                     break
         except Exception as exc:
             xbmc.log("[AdultHideout][downloads] support check failed for {}: {}".format(key, exc), xbmc.LOGWARNING)
@@ -367,7 +367,7 @@ def _extension(stream_url, explicit=""):
     if explicit in VIDEO_EXTENSIONS:
         return explicit
     path = urllib.parse.urlparse(stream_url or "").path.lower()
-    if ".m3u8" in path:
+    if ".m3u8" in path or ".mpd" in path:
         return "mp4"
     match = re.search(r"\.([a-z0-9]{2,5})$", path)
     if match and match.group(1) in VIDEO_EXTENSIONS:
@@ -376,7 +376,8 @@ def _extension(stream_url, explicit=""):
 
 
 def _looks_hls(url):
-    return ".m3u8" in (url or "").lower()
+    lowered = (url or "").lower()
+    return ".m3u8" in lowered or ".mpd" in lowered
 
 
 def _unique_destination(folder, filename):
@@ -479,22 +480,73 @@ def ensure_download_folder(interactive=True):
 
 
 def normalize_resolved(result):
+    url = None
+    headers = {}
+    extension = ""
+    options = {}
+
     if isinstance(result, dict):
+        url = result.get("url")
+        headers = dict(result.get("headers") or {})
+        extension = result.get("extension") or ""
         options = {
             "hls_proxy": bool(result.get("hls_proxy")),
             "preserve_query": bool(result.get("preserve_query")),
         }
-        return result.get("url"), result.get("headers") or {}, result.get("extension") or "", options
-    if isinstance(result, (tuple, list)):
-        return (
-            result[0] if len(result) > 0 else None,
-            result[1] if len(result) > 1 else {},
-            result[2] if len(result) > 2 else "",
-            {},
-        )
-    if isinstance(result, str):
-        return result, {}, "", {}
-    return None, {}, "", {}
+        if result.get("local_hls_spec"):
+            options["local_hls_spec"] = result["local_hls_spec"]
+    elif isinstance(result, (tuple, list)):
+        url = result[0] if len(result) > 0 else None
+        headers = dict(result[1] or {}) if len(result) > 1 and result[1] else {}
+        extension = result[2] if len(result) > 2 and result[2] else ""
+    elif isinstance(result, str):
+        url = result
+
+    if isinstance(url, str) and "|" in url:
+        base_url, _, pipe_q = url.partition("|")
+        for key, value in urllib.parse.parse_qsl(pipe_q, keep_blank_values=False):
+            if key and value and not any(str(existing).lower() == key.lower() for existing in headers):
+                headers[key] = value
+        url = base_url.strip()
+
+    if isinstance(url, str) and url:
+        parsed = urllib.parse.urlparse(url)
+        host = (parsed.hostname or "").lower()
+        if host in ("127.0.0.1", "localhost", "::1"):
+            path = (parsed.path or "").lower()
+            if parsed.port == 8191 and path.startswith(("/stream", "/proxy")):
+                qs = urllib.parse.parse_qs(parsed.query)
+                upstream = (qs.get("url") or qs.get("u") or [""])[0].strip()
+                referer = (qs.get("r") or qs.get("referer") or [""])[0].strip()
+                if referer and not any(str(k).lower() == "referer" for k in headers):
+                    headers["Referer"] = referer
+                if path.startswith("/stream"):
+                    options["hls_proxy"] = True
+                url = upstream or None
+            else:
+                unwrapped = None
+                try:
+                    from resources.lib.resolvers.local_hls_proxy import unwrap_local_proxy
+                    unwrapped = unwrap_local_proxy(url, stop=True)
+                except Exception:
+                    unwrapped = None
+                if unwrapped:
+                    url = unwrapped.get("url")
+                    for key, value in (unwrapped.get("headers") or {}).items():
+                        if key and value and not any(str(existing).lower() == str(key).lower() for existing in headers):
+                            headers[key] = value
+                    extension = unwrapped.get("extension") or extension or "m3u8"
+                    options["hls_proxy"] = bool(options.get("hls_proxy") or unwrapped.get("hls_proxy"))
+                    options["preserve_query"] = bool(options.get("preserve_query") or unwrapped.get("preserve_query"))
+                    if unwrapped.get("local_hls_spec"):
+                        options["local_hls_spec"] = unwrapped["local_hls_spec"]
+
+        if url:
+            final_host = (urllib.parse.urlparse(url).hostname or "").lower()
+            if final_host in ("127.0.0.1", "localhost", "::1") and not options.get("local_hls_spec"):
+                return None, {}, "", {}
+
+    return url, headers, extension, options
 
 
 def _backend_for(stream_url, is_hls=None):
@@ -524,6 +576,323 @@ def _resolve_ffmpeg():
     return ""
 
 
+def _confirm_before_download_enabled():
+    value = str(_setting("download_confirm_before_start", "true")).strip().lower()
+    return value not in ("false", "0", "no", "off")
+
+
+def _session_for_probe(requests_mod, stream_url, headers):
+    session = requests_mod.Session()
+    req_headers = dict(headers or {})
+    cookie_key = next((k for k in req_headers if str(k).lower() == "cookie"), None)
+    if cookie_key:
+        cookie_raw = req_headers.pop(cookie_key) or ""
+        host = (urllib.parse.urlparse(stream_url or "").hostname or "").lower()
+        parts = host.split(".")
+        is_ip = all(p.isdigit() for p in parts) if parts else True
+        domain = ("." + ".".join(parts[-2:])) if (len(parts) >= 2 and not is_ip) else host
+        for pair in str(cookie_raw).split(";"):
+            name, sep, value = pair.strip().partition("=")
+            if sep and name:
+                kwargs = {"path": "/"}
+                if domain:
+                    kwargs["domain"] = domain
+                session.cookies.set(name, value, **kwargs)
+    return session, req_headers
+
+
+def _parse_content_range_total(header_value):
+    text = str(header_value or "").strip()
+    if "/" not in text:
+        return None
+    total = text.rsplit("/", 1)[-1].strip()
+    if total.isdigit():
+        val = int(total)
+        return val if val > 0 else None
+    return None
+
+
+def _estimate_hls_playlist_bytes(session, req_headers, text, base_url, preserve_query=False, bandwidth=0, timeout=4):
+    if "#EXT-X-STREAM-INF" in (text or ""):
+        lines = [line.strip() for line in text.splitlines() if line.strip()]
+        best = None
+        for idx, line in enumerate(lines):
+            if not line.startswith("#EXT-X-STREAM-INF"):
+                continue
+            uri = None
+            for next_idx in range(idx + 1, len(lines)):
+                if not lines[next_idx].startswith("#"):
+                    uri = lines[next_idx]
+                    break
+            if not uri:
+                continue
+            res_h = 0
+            res_m = re.search(r"RESOLUTION=\d+x(\d+)", line, re.IGNORECASE)
+            if res_m:
+                res_h = int(res_m.group(1))
+            bw = 0
+            bw_m = re.search(r"(?:AVERAGE-BANDWIDTH|BANDWIDTH)=(\d+)", line, re.IGNORECASE)
+            if bw_m:
+                bw = int(bw_m.group(1))
+            if best is None or (res_h, bw) > (best[0], best[1]):
+                best = (res_h, bw, uri)
+        if best is not None:
+            variant_url = urllib.parse.urljoin(base_url, best[2])
+            if preserve_query:
+                pq = urllib.parse.urlparse(base_url).query
+                vp = urllib.parse.urlparse(variant_url)
+                if pq and not vp.query:
+                    variant_url = urllib.parse.urlunparse(vp._replace(query=pq))
+            try:
+                vr = session.get(variant_url, headers=req_headers, timeout=(timeout, timeout), allow_redirects=True)
+                if vr.status_code in (200, 206) and (vr.text or "").lstrip().startswith("#EXTM3U"):
+                    text = vr.text
+                    base_url = getattr(vr, "url", None) or variant_url
+                    if best[1] > 0:
+                        bandwidth = best[1]
+            except Exception:
+                pass
+
+    segments = []
+    total_duration = 0.0
+    pending_dur = 0.0
+    for raw_line in (text or "").splitlines():
+        sline = raw_line.strip()
+        if not sline:
+            continue
+        if sline.startswith("#EXTINF:"):
+            dur_str = sline[8:].split(",", 1)[0].strip()
+            try:
+                pending_dur = float(dur_str)
+            except (TypeError, ValueError):
+                pending_dur = 0.0
+            continue
+        if sline.startswith("#"):
+            continue
+        seg_url = urllib.parse.urljoin(base_url, sline)
+        if preserve_query:
+            pq = urllib.parse.urlparse(base_url).query
+            sp = urllib.parse.urlparse(seg_url)
+            if pq and not sp.query:
+                seg_url = urllib.parse.urlunparse(sp._replace(query=pq))
+        segments.append((pending_dur, seg_url))
+        total_duration += pending_dur
+        pending_dur = 0.0
+
+    if bandwidth > 0 and total_duration > 0:
+        return int(total_duration * bandwidth / 8.0)
+
+    if segments:
+        sample_dur, sample_url = segments[len(segments) // 2]
+        seg_bytes = None
+        try:
+            hr = session.head(sample_url, headers=req_headers, timeout=(3, 4), allow_redirects=True)
+            if hr.status_code in (200, 206):
+                cl = hr.headers.get("Content-Length") or ""
+                if cl.isdigit() and int(cl) > 0:
+                    seg_bytes = int(cl)
+        except Exception:
+            pass
+        if not seg_bytes:
+            try:
+                range_hdrs = dict(req_headers)
+                range_hdrs["Range"] = "bytes=0-0"
+                gr = session.get(sample_url, headers=range_hdrs, stream=True, timeout=(3, 4), allow_redirects=True)
+                try:
+                    if gr.status_code in (200, 206):
+                        seg_bytes = _parse_content_range_total(gr.headers.get("Content-Range"))
+                        if not seg_bytes and gr.status_code == 200:
+                            cl = gr.headers.get("Content-Length") or ""
+                            if cl.isdigit() and int(cl) > 0:
+                                seg_bytes = int(cl)
+                finally:
+                    gr.close()
+            except Exception:
+                pass
+        if seg_bytes and seg_bytes > 0:
+            if sample_dur > 0 and total_duration > 0:
+                return int(seg_bytes * (total_duration / sample_dur))
+            return int(seg_bytes * len(segments))
+    return None
+
+
+def _probe_download_size(stream_url, headers=None, is_hls=False, preserve_query=False, local_hls_spec=None, timeout=5):
+    result = {"size_bytes": None, "estimated": False, "detected_hls": bool(is_hls), "final_url": None}
+    try:
+        if local_hls_spec:
+            kind = local_hls_spec.get("kind")
+            if kind == "xtremestream":
+                manifest = local_hls_spec.get("manifest") or {}
+                best = None
+                for q_key, info in manifest.items():
+                    if q_key == "cdn" or not isinstance(info, dict):
+                        continue
+                    durs = info.get("durs") or []
+                    if not durs:
+                        continue
+                    try:
+                        score = int(re.sub(r"\D+", "", str(q_key)) or "0")
+                    except ValueError:
+                        score = 0
+                    if best is None or score > best[0]:
+                        best = (score, info)
+                if best is not None:
+                    total_dur = sum(float(d) for d in (best[1].get("durs") or []))
+                    bw = int(best[1].get("bw") or 0)
+                    if total_dur > 0 and bw > 0:
+                        result["size_bytes"] = int(total_dur * bw / 8.0)
+                        result["estimated"] = True
+                result["detected_hls"] = True
+                return result
+            if kind == "local_hls" and local_hls_spec.get("static_playlist"):
+                try:
+                    import requests
+                except ImportError:
+                    from resources.lib.vendor import requests
+                session, req_headers = _session_for_probe(requests, local_hls_spec.get("base_url") or "", local_hls_spec.get("headers") or {})
+                try:
+                    est = _estimate_hls_playlist_bytes(
+                        session,
+                        req_headers,
+                        local_hls_spec["static_playlist"],
+                        local_hls_spec.get("base_url") or stream_url or "",
+                        preserve_query=preserve_query,
+                        timeout=4,
+                    )
+                    if est:
+                        result["size_bytes"] = est
+                        result["estimated"] = True
+                finally:
+                    session.close()
+                result["detected_hls"] = True
+                return result
+
+        if ".mpd" in (stream_url or "").lower():
+            result["detected_hls"] = True
+            return result
+
+        try:
+            import requests
+        except ImportError:
+            from resources.lib.vendor import requests
+        try:
+            from resources.lib.core_transport import _install_browser_tls, bypass
+            _install_browser_tls()
+        except Exception:
+            import contextlib
+            bypass = contextlib.nullcontext
+
+        session, req_headers = _session_for_probe(requests, stream_url, headers)
+        try:
+            with bypass():
+                if not is_hls:
+                    try:
+                        hr = session.head(stream_url, headers=req_headers, timeout=(4, timeout), allow_redirects=True)
+                        ct = (hr.headers.get("Content-Type") or "").lower()
+                        if "mpegurl" in ct or "dash+xml" in ct:
+                            result["detected_hls"] = True
+                            result["final_url"] = getattr(hr, "url", None) or stream_url
+                        elif hr.status_code in (200, 206):
+                            cl = hr.headers.get("Content-Length") or ""
+                            if cl.isdigit() and int(cl) > 0:
+                                result["size_bytes"] = int(cl)
+                                result["final_url"] = getattr(hr, "url", None) or stream_url
+                                return result
+                    except Exception:
+                        pass
+
+                    if not result["detected_hls"]:
+                        try:
+                            range_hdrs = dict(req_headers)
+                            range_hdrs["Range"] = "bytes=0-1023"
+                            gr = session.get(stream_url, headers=range_hdrs, stream=True, timeout=(4, timeout), allow_redirects=True)
+                            try:
+                                ct = (gr.headers.get("Content-Type") or "").lower()
+                                chunk = b""
+                                for part in gr.iter_content(chunk_size=1024):
+                                    if part:
+                                        chunk = part
+                                        break
+                                head_low = chunk.lstrip()[:512].lower()
+                                if "mpegurl" in ct or "dash+xml" in ct or chunk.lstrip().startswith(b"#EXTM3U") or b"<mpd" in head_low:
+                                    result["detected_hls"] = True
+                                    result["final_url"] = getattr(gr, "url", None) or stream_url
+                                elif gr.status_code in (200, 206):
+                                    total = _parse_content_range_total(gr.headers.get("Content-Range"))
+                                    if not total and gr.status_code == 200:
+                                        cl = gr.headers.get("Content-Length") or ""
+                                        if cl.isdigit() and int(cl) > 0:
+                                            total = int(cl)
+                                    if total:
+                                        result["size_bytes"] = total
+                                        result["final_url"] = getattr(gr, "url", None) or stream_url
+                                        return result
+                            finally:
+                                gr.close()
+                        except Exception:
+                            pass
+
+                if is_hls or result["detected_hls"]:
+                    target = result["final_url"] or stream_url
+                    if ".mpd" in (target or "").lower():
+                        result["detected_hls"] = True
+                        return result
+                    mr = session.get(target, headers=req_headers, timeout=(4, timeout), allow_redirects=True)
+                    if mr.status_code in (200, 206) and (mr.text or "").lstrip().startswith("#EXTM3U"):
+                        murl = getattr(mr, "url", None) or target
+                        result["final_url"] = murl
+                        est = _estimate_hls_playlist_bytes(session, req_headers, mr.text, murl, preserve_query=preserve_query, timeout=4)
+                        if est:
+                            result["size_bytes"] = est
+                            result["estimated"] = True
+        finally:
+            try:
+                session.close()
+            except Exception:
+                pass
+    except Exception:
+        pass
+    return result
+
+
+def _free_space_bytes(folder):
+    if not folder or _is_vfs(folder):
+        return None
+    try:
+        return int(shutil.disk_usage(xbmcvfs.translatePath(folder)).free)
+    except Exception:
+        return None
+
+
+def _confirm_download(filename, folder, size_info, is_hls=False):
+    size_bytes = (size_info or {}).get("size_bytes")
+    if size_bytes:
+        if size_info.get("estimated"):
+            size_text = _lang(31034, "~{} (estimated)", _format_size(size_bytes))
+        else:
+            size_text = _format_size(size_bytes)
+    else:
+        size_text = _lang(31035, "Unknown") + (" (HLS)" if is_hls else "")
+
+    lines = [
+        "{}: {}".format(_lang(31032, "File"), filename),
+        "{}: {}".format(_lang(31033, "Size"), size_text),
+    ]
+    free_bytes = _free_space_bytes(folder)
+    if free_bytes is not None:
+        lines.append("{}: {}".format(_lang(31036, "Free space"), _format_size(free_bytes)))
+    lines.append("")
+    lines.append(_lang(31037, "Start download?"))
+
+    heading = _lang(31031, "Confirm Download")
+    message = "\n".join(lines)
+    dialog = xbmcgui.Dialog()
+    try:
+        return bool(dialog.yesno(heading, message, nolabel=_lang(31039, "Cancel"), yeslabel=_lang(31038, "Download")))
+    except TypeError:
+        return bool(dialog.yesno(heading, message))
+
+
 def enqueue_download(website, page_url, title="", thumbnail=""):
     folder = ensure_download_folder(interactive=True)
     xbmc.log("[AdultHideout][downloads] enqueue folder={!r} site={} url={}".format(folder, website.name, page_url), xbmc.LOGINFO)
@@ -547,7 +916,12 @@ def enqueue_download(website, page_url, title="", thumbnail=""):
         _notify(_resolve_failure_message(website, page_url), error=True)
         return False
 
-    is_hls = _looks_hls(stream_url) or explicit_extension.lower() == "m3u8" or bool(resolved_options.get("hls_proxy"))
+    is_hls = (
+        _looks_hls(stream_url)
+        or explicit_extension.lower() in ("m3u8", "mpd")
+        or bool(resolved_options.get("hls_proxy"))
+        or bool(resolved_options.get("local_hls_spec"))
+    )
     backend = _backend_for(stream_url, is_hls=is_hls)
     if backend == "internal" and is_hls:
         _notify(_addon().getLocalizedString(30661) or "HLS downloads require FFmpeg.", error=True)
@@ -558,7 +932,32 @@ def enqueue_download(website, page_url, title="", thumbnail=""):
 
     extension = _extension(stream_url, explicit_extension)
     filename = _safe_filename(title or website.name) + "." + extension
+    size_info = None
+    if _confirm_before_download_enabled():
+        size_info = _probe_download_size(
+            stream_url,
+            headers=headers,
+            is_hls=is_hls,
+            preserve_query=bool(resolved_options.get("preserve_query")),
+            local_hls_spec=resolved_options.get("local_hls_spec"),
+        )
+        if not is_hls and size_info.get("detected_hls"):
+            is_hls = True
+            stream_url = size_info.get("final_url") or stream_url
+            backend = _backend_for(stream_url, is_hls=True)
+            if backend == "internal" and is_hls:
+                _notify(_addon().getLocalizedString(30661) or "HLS downloads require FFmpeg.", error=True)
+                return False
+            if backend == "ffmpeg" and not _resolve_ffmpeg():
+                _notify(_addon().getLocalizedString(30635) or "FFmpeg executable was not found.", error=True)
+                return False
+            extension = "mp4"
+            filename = _safe_filename(title or website.name) + "." + extension
+        if not _confirm_download(filename, folder, size_info, is_hls=is_hls):
+            return False
+
     destination = _unique_destination(folder, filename)
+    total_bytes = size_info["size_bytes"] if (size_info and size_info.get("size_bytes") and not size_info.get("estimated")) else 0
     job = {
         "id": uuid.uuid4().hex,
         "created": int(time.time()),
@@ -572,13 +971,14 @@ def enqueue_download(website, page_url, title="", thumbnail=""):
         "headers": dict(headers or {}),
         "hls_proxy": bool(resolved_options.get("hls_proxy")),
         "preserve_query": bool(resolved_options.get("preserve_query")),
+        "local_hls_spec": resolved_options.get("local_hls_spec"),
         "extension": extension,
         "thumbnail": thumbnail or "",
         "folder": folder,
         "destination": destination,
         "progress": 0,
         "downloaded": 0,
-        "total": 0,
+        "total": total_bytes,
         "error": "",
         "run_token": uuid.uuid4().hex,
     }
@@ -725,7 +1125,12 @@ def _refresh_job_stream(job):
         if not stream_url:
             raise RuntimeError(_resolve_failure_message(website, job.get("page_url", "")))
 
-        is_hls = _looks_hls(stream_url) or explicit_extension.lower() == "m3u8" or bool(resolved_options.get("hls_proxy"))
+        is_hls = (
+        _looks_hls(stream_url)
+        or explicit_extension.lower() in ("m3u8", "mpd")
+        or bool(resolved_options.get("hls_proxy"))
+        or bool(resolved_options.get("local_hls_spec"))
+    )
         backend = _backend_for(stream_url, is_hls=is_hls)
         if backend == "internal" and is_hls:
             raise RuntimeError(_addon().getLocalizedString(30661) or "HLS downloads require FFmpeg.")
@@ -739,6 +1144,7 @@ def _refresh_job_stream(job):
             "backend": backend,
             "hls_proxy": bool(resolved_options.get("hls_proxy")),
             "preserve_query": bool(resolved_options.get("preserve_query")),
+            "local_hls_spec": resolved_options.get("local_hls_spec"),
         })
         return True
     except Exception as exc:

@@ -22,6 +22,7 @@ _CB_PROXY = None
 
 
 class ChaturbateWebsite(BaseWebsite):
+    supports_download = False
     API_URL = "https://chaturbate.com/api/ts/roomlist/room-list/"
     HLS_URL = "https://chaturbate.com/get_edge_hls_url_ajax/"
     LIST_PREFIX = "CHB_LIST:"

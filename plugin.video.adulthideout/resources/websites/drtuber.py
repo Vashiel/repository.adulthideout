@@ -280,6 +280,13 @@ class Drtuber(BaseWebsite):
                 ))])
             except Exception as exc:
                 self.logger.warning("Vault context failed: %s", exc)
+            try:
+                from resources.lib.download_manager import add_download_context
+                dl_items = add_download_context(self, [], video_url, title, thumb)
+                if dl_items:
+                    li.addContextMenuItems(dl_items)
+            except Exception as exc:
+                self.logger.warning("Download context failed: %s", exc)
             xbmcplugin.addDirectoryItem(handle=self.addon_handle, url=target_url, listitem=li, isFolder=False)
         
         next_page = self.next_page_pattern.search(html)

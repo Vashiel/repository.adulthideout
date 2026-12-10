@@ -345,6 +345,7 @@
     <setting id="download_backend" type="enum" label="30644" lvalues="30754|30755|30756|30757|30758" default="0" />
     <setting id="show_download_manager" type="bool" label="30645" default="false" />
     <setting id="download_progress_display" type="enum" label="30734" lvalues="30735|30736|30737" default="0" />
+    <setting id="download_confirm_before_start" type="bool" label="31030" default="true" />
     <setting id="enable_offline_library" type="bool" label="30646" default="false" />
     <setting id="offline_library_folder" type="folder" label="30650" default="" />
   </category>

@@ -1771,3 +1771,43 @@ msgstr "Nur 4K"
 msgctxt "#31029"
 msgid "1080p and better"
 msgstr "1080p und besser"
+
+msgctxt "#31030"
+msgid "Confirm before downloading (show file size)"
+msgstr "Vor dem Download bestätigen (Dateigröße anzeigen)"
+
+msgctxt "#31031"
+msgid "Confirm Download"
+msgstr "Download bestätigen"
+
+msgctxt "#31032"
+msgid "File"
+msgstr "Datei"
+
+msgctxt "#31033"
+msgid "Size"
+msgstr "Größe"
+
+msgctxt "#31034"
+msgid "~{} (estimated)"
+msgstr "~{} (geschätzt)"
+
+msgctxt "#31035"
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgctxt "#31036"
+msgid "Free space"
+msgstr "Freier Speicher"
+
+msgctxt "#31037"
+msgid "Start download?"
+msgstr "Download starten?"
+
+msgctxt "#31038"
+msgid "Download"
+msgstr "Herunterladen"
+
+msgctxt "#31039"
+msgid "Cancel"
+msgstr "Abbrechen"

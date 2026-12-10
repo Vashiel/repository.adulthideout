@@ -70,6 +70,7 @@ class KodiLogHandler(logging.Handler):
         xbmc.log(self.format(record), levels.get(record.levelno, xbmc.LOGINFO))
 
 class BaseWebsite:
+    supports_download = True
     supports_uploader_lookup = False
     uploader_lookup_patterns = ()
     def __init__(self, name, base_url, search_url, addon_handle, addon=None):
@@ -354,7 +355,7 @@ class BaseWebsite:
                     ('Sort by...', f'RunPlugin({sys.argv[0]}?mode=7&action=select_sort&website={self.name}&original_url={urllib.parse.quote_plus(current_url)})')
                 )
 
-        if mode == 4 and getattr(self.__class__, 'resolve_recording_stream', None) is not getattr(BaseWebsite, 'resolve_recording_stream', None) and getattr(self.__class__, 'resolve_recording_stream', None) is not None:
+        if mode == 4 and getattr(self.__class__, 'supports_download', True):
             try:
                 from resources.lib.download_manager import add_download_context
                 context_menu = add_download_context(self, context_menu, url, name, icon)
@@ -568,7 +569,10 @@ class BaseWebsite:
         raise NotImplementedError
 
     def resolve_recording_stream(self, url):
-        return None
+        if not getattr(self.__class__, 'supports_download', True):
+            return None
+        from resources.lib.stream_capture import capture_playback_stream
+        return capture_playback_stream(self, url)
 
     def end_directory(self, content_type="videos"):
         end_directory_with_view(self.addon_handle, self.addon, content_type=content_type)

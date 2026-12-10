@@ -324,44 +324,58 @@ class Rule34video(BaseWebsite):
             
         self.end_directory()
 
-    def play_video(self, url):
+    def _extract_stream_and_headers(self, url):
         self.logger.info(f"[{self.name}] Resolving video: {url}")
         html_content = self.make_request(url)
         if not html_content:
-            self.notify_error("Failed to load video page")
-            return
+            return None, None, None, "load_failed"
 
         video_url = None
-        
         mp4_matches = re.findall(r'["\'](https?://[^"\']+\.mp4[^"\']*)["\']', html_content)
-        
         candidates = []
         for m in mp4_matches:
-            if 'preview' in m: continue
-            if 'get_file' in m: # KVS Secure link pattern
+            if 'preview' in m:
+                continue
+            if 'get_file' in m:
                 candidates.append(m)
-        
+
         if candidates:
             video_url = self._select_best_stream(candidates)
         elif mp4_matches:
             video_url = self._select_best_stream(mp4_matches)
 
-        if video_url:
-            video_url = video_url.replace(r'\/', '/')
-            self.logger.info(f"[{self.name}] Found video URL: {video_url}")
+        if not video_url:
+            return None, None, None, "not_found"
 
-            scraper = self.get_session()
-            headers = {
-                "User-Agent": self._scraper_ua,
-                "Referer": url,
-                "Accept": "*/*",
-                "Connection": "close",
-            }
-            cookie_header = "; ".join(
-                "{}={}".format(cookie.name, cookie.value) for cookie in getattr(scraper, "cookies", [])
-            )
-            if cookie_header:
-                headers["Cookie"] = cookie_header
+        video_url = video_url.replace(r'\/', '/')
+        scraper = self.get_session()
+        headers = {
+            "User-Agent": self._scraper_ua,
+            "Referer": url,
+            "Accept": "*/*",
+            "Connection": "close",
+        }
+        cookie_header = "; ".join(
+            "{}={}".format(cookie.name, cookie.value) for cookie in getattr(scraper, "cookies", [])
+        )
+        if cookie_header:
+            headers["Cookie"] = cookie_header
+        return video_url, scraper, headers, None
+
+    def resolve_recording_stream(self, url):
+        video_url, _, headers, _ = self._extract_stream_and_headers(url)
+        if not video_url:
+            return None
+        clean_headers = {k: v for k, v in (headers or {}).items() if k.lower() != "connection"}
+        return {"url": video_url, "headers": clean_headers, "extension": "mp4"}
+
+    def play_video(self, url):
+        video_url, scraper, headers, reason = self._extract_stream_and_headers(url)
+        if reason == "load_failed":
+            self.notify_error("Failed to load video page")
+            return
+        if video_url:
+            self.logger.info(f"[{self.name}] Found video URL: {video_url}")
             proxy = _Rule34VideoRangeProxy(scraper, video_url, headers)
             play_url = proxy.start()
             _ACTIVE_PROXIES.append(proxy)

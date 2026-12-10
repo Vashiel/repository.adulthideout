@@ -186,6 +186,40 @@ class freeomovie(BaseWebsite):
 
     HOST_PRIORITY = ("lulustream", "vidhide", "streamtape", "voe", "bigwarp", "mixdrop", "doodstream")
 
+    def resolve_recording_stream(self, url):
+        html_text = self._http_get(url)
+        if not html_text:
+            return None
+        iframe_urls = self._extract_iframes(html_text)
+        if not iframe_urls:
+            return None
+        stream_url, headers, _ = resolver.resolve_first_working(
+            iframe_urls,
+            referer=url,
+            headers=self._headers,
+            addon=self.addon,
+            site_priority=self.HOST_PRIORITY,
+        )
+        if not stream_url:
+            return None
+        kodi_props = {}
+        http_headers = {}
+        for k, v in (headers or {}).items():
+            if k in _KODI_PROPERTY_KEYS:
+                kodi_props[k] = v
+            else:
+                http_headers[k] = v
+        is_hls = (
+            kodi_props.get("inputstream.adaptive.manifest_type") == "hls"
+            or ".m3u8" in stream_url.lower()
+        )
+        return {
+            "url": stream_url,
+            "headers": http_headers,
+            "extension": "m3u8" if is_hls else "mp4",
+            "hls_proxy": is_hls,
+        }
+
     def play_video(self, url):
         start_time = time.time()
         html_text = self._http_get(url)

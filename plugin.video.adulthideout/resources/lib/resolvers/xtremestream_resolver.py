@@ -118,6 +118,24 @@ class _XtremestreamHlsServer:
     def is_active(self, idle_seconds=15.0):
         return (not self._stopped) and (time.monotonic() - self.last_access) < idle_seconds
 
+    def to_download_spec(self):
+        import base64
+        return {
+            "url": self.iframe_url or self.host,
+            "headers": {},
+            "extension": "m3u8",
+            "local_hls_spec": {
+                "kind": "xtremestream",
+                "video_id": self.video_id,
+                "host": self.host,
+                "vt": self.vt,
+                "iframe_url": self.iframe_url,
+                "user_agent": self.user_agent,
+                "manifest": self.manifest,
+                "aes_key_b64": base64.b64encode(self.aes_key).decode("ascii"),
+            },
+        }
+
     def _watchdog(self):
         while not self._stopped:
             if self._stop_event.wait(10):

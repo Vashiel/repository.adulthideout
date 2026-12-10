@@ -221,6 +221,13 @@ class MissavWebsite(BaseWebsite):
                 ))])
             except Exception as exc:
                 self.logger.warning("Vault context failed: %s", exc)
+            try:
+                from resources.lib.download_manager import add_download_context
+                dl_items = add_download_context(self, [], full_video_url, name, thumbnail)
+                if dl_items:
+                    li.addContextMenuItems(dl_items)
+            except Exception as exc:
+                self.logger.warning("Download context failed: %s", exc)
             xbmcplugin.addDirectoryItem(self.addon_handle, plugin_url, li, isFolder=False)
             
         next_page_match = re.search(r'<a href="([^"]+)" rel="next"', content)
@@ -401,20 +408,45 @@ class MissavWebsite(BaseWebsite):
             if page_num_match: page_num = page_num_match.group(1); self.add_dir(f"Next Page ({page_num})", next_url, 9, self.icons['default'], '')
         self.end_directory()
 
+    def _extract_stream_url(self, decoded_url):
+        content = self.make_request(decoded_url)
+        if not content:
+            return None
+        eval_pattern = r"eval\(function\(p,a,c,k,e,d\)\{.*?\}\('(.*?)',(\d+),(\d+),'(.*?)'\.split\('\|'\).*?\)"
+        eval_match = re.search(eval_pattern, content, re.DOTALL)
+        if not eval_match:
+            return None
+        p, a_str, c_str, k_str = eval_match.groups()
+        a, c = int(a_str), int(c_str)
+        k = k_str.split('|')
+        def int_to_base(n, base):
+            return "0123456789abcdefghijklmnopqrstuvwxyz"[n] if n < base else int_to_base(n // base, base) + "0123456789abcdefghijklmnopqrstuvwxyz"[n % base]
+        d = {}
+        for i in range(c - 1, -1, -1):
+            key = int_to_base(i, a)
+            d[key] = k[i] if k[i] else key
+        result = re.sub(r'\b\w+\b', lambda m: d.get(m.group(0), m.group(0)), p)
+        for pattern in (r"source1280=\\'([^']+)\\'", r"source842=\\'([^']+)\\'", r"source=\\'([^']+)\\'"):
+            match = re.search(pattern, result)
+            if match:
+                return match.group(1)
+        return None
+
+    def resolve_recording_stream(self, url):
+        decoded_url = urllib_parse.unquote_plus(url)
+        stream_url = self._extract_stream_url(decoded_url)
+        if not stream_url:
+            return None
+        return {
+            "url": stream_url,
+            "headers": self.get_headers(decoded_url),
+            "extension": "m3u8",
+            "hls_proxy": True,
+        }
+
     def play_video(self, url):
-        decoded_url = urllib_parse.unquote_plus(url); content = self.make_request(decoded_url)
-        if not content: return
-        eval_pattern = r"eval\(function\(p,a,c,k,e,d\)\{.*?\}\('(.*?)',(\d+),(\d+),'(.*?)'\.split\('\|'\).*\)"; eval_match = re.search(eval_pattern, content, re.DOTALL); stream_url = None
-        if eval_match:
-            p, a_str, c_str, k_str = eval_match.groups(); a, c = int(a_str), int(c_str); k = k_str.split('|')
-            def int_to_base(n, base): return "0123456789abcdefghijklmnopqrstuvwxyz"[n] if n < base else int_to_base(n // base, base) + "0123456789abcdefghijklmnopqrstuvwxyz"[n % base]
-            d = {}; 
-            for i in range(c - 1, -1, -1): key = int_to_base(i, a); d[key] = k[i] if k[i] else key
-            result = re.sub(r'\b\w+\b', lambda m: d.get(m.group(0), m.group(0)), p)
-            quality_patterns = [r"source1280=\\'([^']+)\\'", r"source842=\\'([^']+)\\'", r"source=\\'([^']+)\\'"]
-            for pattern in quality_patterns:
-                match = re.search(pattern, result)
-                if match: stream_url = match.group(1); break
+        decoded_url = urllib_parse.unquote_plus(url)
+        stream_url = self._extract_stream_url(decoded_url)
         if not stream_url: return self.notify_error("Could not find M3U8 stream playlist.")
         httpd = None
         try:

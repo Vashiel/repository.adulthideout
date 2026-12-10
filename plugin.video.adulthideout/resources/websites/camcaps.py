@@ -704,11 +704,10 @@ class CamcapsWebsite(BaseWebsite):
 
         return None, None
 
-    def play_video(self, url):
+    def _resolve_stream_and_headers(self, url):
         html_content = self.make_request(url, referer=self.base_url + "/")
         if not html_content:
-            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
-            return
+            return None, None, "load_failed"
 
         candidates = []
         seen_candidates = set()
@@ -730,9 +729,7 @@ class CamcapsWebsite(BaseWebsite):
 
         candidates.sort(key=self._rank_embed_candidate)
         if not candidates:
-            self.notify_error("No CamCaps stream embed found")
-            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
-            return
+            return None, None, "no_embed"
 
         stream_url = None
         stream_referer = None
@@ -742,9 +739,7 @@ class CamcapsWebsite(BaseWebsite):
                 break
 
         if not stream_url:
-            self.notify_error("No CamCaps stream found")
-            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
-            return
+            return None, None, "no_stream"
 
         origin = "{}://{}".format(urllib.parse.urlparse(stream_referer).scheme, urllib.parse.urlparse(stream_referer).netloc)
         headers = {
@@ -753,6 +748,33 @@ class CamcapsWebsite(BaseWebsite):
             "Origin": origin,
             "Accept": "*/*",
         }
+        return stream_url, headers, None
+
+    def resolve_recording_stream(self, url):
+        stream_url, headers, _ = self._resolve_stream_and_headers(url)
+        if not stream_url:
+            return None
+        is_hls = ".m3u8" in stream_url.lower()
+        return {
+            "url": stream_url,
+            "headers": headers,
+            "extension": "m3u8" if is_hls else "mp4",
+            "hls_proxy": is_hls,
+        }
+
+    def play_video(self, url):
+        stream_url, headers, reason = self._resolve_stream_and_headers(url)
+        if reason == "load_failed":
+            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
+            return
+        if reason == "no_embed":
+            self.notify_error("No CamCaps stream embed found")
+            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
+            return
+        if not stream_url:
+            self.notify_error("No CamCaps stream found")
+            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
+            return
         proxy_controller = None
         playback_url = stream_url
         if ".m3u8" in stream_url:

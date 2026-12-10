@@ -85,6 +85,65 @@ def stop_all_local_proxies():
             pass
 
 
+def unwrap_local_proxy(local_url, stop=True):
+    """Resolve a registered local proxy URL to a worker-safe download spec."""
+    base_url = (local_url or "").split("|", 1)[0].strip()
+    if not base_url:
+        return None
+    ctrl = None
+    with _ACTIVE_LOCK:
+        for idx, (u, candidate) in enumerate(_ACTIVE_PROXIES):
+            if u == base_url:
+                ctrl = candidate
+                if stop:
+                    _ACTIVE_PROXIES.pop(idx)
+                break
+    if ctrl is None:
+        return None
+    spec = None
+    if hasattr(ctrl, "to_download_spec"):
+        try:
+            spec = ctrl.to_download_spec()
+        except Exception:
+            spec = None
+    if stop:
+        try:
+            ctrl.stop()
+        except Exception:
+            pass
+    return spec
+
+
+def start_proxy_from_spec(spec):
+    """Start a fresh local HLS proxy in the download worker from a saved spec."""
+    kind = (spec or {}).get("kind")
+    if kind == "local_hls":
+        server = LocalHlsProxyServer(
+            master_url=spec.get("master_url", ""),
+            static_playlist=spec.get("static_playlist", ""),
+            base_url=spec.get("base_url", ""),
+            headers=spec.get("headers") or {},
+            idle_timeout=3600,
+        )
+        return server, server.start()
+    if kind == "xtremestream":
+        import base64
+        from resources.lib.resolvers.xtremestream_resolver import _XtremestreamHlsServer
+
+        server = _XtremestreamHlsServer(
+            video_id=spec["video_id"],
+            host=spec["host"],
+            vt=spec["vt"],
+            iframe_url=spec.get("iframe_url", ""),
+            user_agent=spec.get("user_agent", ""),
+            manifest=spec.get("manifest") or {},
+            aes_key=base64.b64decode(spec["aes_key_b64"]),
+            idle_timeout=3600,
+        )
+        return server, server.start()
+    raise ValueError("Unsupported local_hls_spec kind: {}".format(kind))
+
+
 def strip_png_prefix(data):
     if not data or not data.startswith(b"\x89PNG\r\n\x1a\n"):
         return data
@@ -133,6 +192,27 @@ class LocalHlsProxyServer:
 
     def is_active(self, idle_seconds=15.0):
         return (not self._stopped) and (time.monotonic() - self.last_access) < idle_seconds
+
+    def to_download_spec(self):
+        if self.master_url and not self.static_playlist:
+            return {
+                "url": self.master_url,
+                "headers": dict(self.headers),
+                "extension": "m3u8",
+                "hls_proxy": True,
+            }
+        return {
+            "url": self.base_url or "https://local-hls.invalid/master.m3u8",
+            "headers": dict(self.headers),
+            "extension": "m3u8",
+            "local_hls_spec": {
+                "kind": "local_hls",
+                "master_url": self.master_url,
+                "static_playlist": self.static_playlist,
+                "base_url": self.base_url,
+                "headers": dict(self.headers),
+            },
+        }
 
     def _register_url(self, upstream_url):
         with self._lock:

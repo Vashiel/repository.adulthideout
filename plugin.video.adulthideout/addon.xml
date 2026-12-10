@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.30" provider-name="Vashiel">
+<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.31" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.25.1"/>
-        <import addon="service.adulthideout.core" version="1.0.5"/>
+        <import addon="service.adulthideout.core" version="1.0.8"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video</provides>
@@ -12,6 +12,13 @@
     <extension point="xbmc.addon.metadata">
         <settingfile>resources/settings.xml</settingfile>
         <news>
+v. 1.0.31 "Landfall" - 2026-12-10
+- Universal VOD Downloads: downloads enabled across all 314 VOD websites (excluding live cams Chaturbate and Stripchat), with a new pre-download confirmation dialog showing exact MP4 or estimated HLS file size and free space (toggleable in Settings).
+- Download Hardening: cross-subdomain cookie redirects, automatic FFmpeg handoff for disguised HLS behind .mp4 URLs, local HLS proxy routing for disguised segment extensions (.webp/.png/.js/.woff/.woff2/.jpg), and cross-process proxy support for Perverzija/PervTube/LoadVid/PornFlicks.
+- New Website: ClassicAdultCinema with full sorting, search, CBC decryption and Global Search integration.
+- Playback &amp; Websites: streaming HLS proxy fix for Vidara/SxyPrn (.woff2 TS &amp; fMP4), SxyPrn domain/mirror fallback, PornHoarder proxy stability &amp; 24 h CAPTCHA cookie persistence, plus download fixes on DrTuber, Fuqster, Heavy-R, MissAV and PerfectGirls, and RetroPornGallery Core search.
+- AdultHideout Core 1.0.7 (service 1.0.8): native in-process BoringSSL engine across all 9 platforms, eliminating Linux/LibreELEC zombie leaks (#84) and Windows popups.
+
 v. 1.0.30 "Breakwater" - 2026-12-03
 - AdultHideout Core 1.0.4: updated Android Core logic (64-bit and 32-bit) restores access and playback on MyClassicP, RetroPornArchives, VintageWorldP and LatestLeaks. Windows, macOS and Linux keep their existing 1.0.3 Core builds.
 - Local HLS proxy: playlists, keys and segments stream through a local proxy; LoadVid and the new PornFlicks, StreamCash and XtremeStream resolvers use it.

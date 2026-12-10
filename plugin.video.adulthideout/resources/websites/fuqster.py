@@ -148,7 +148,7 @@ class Fuqster(BaseWebsite):
             self.notify_error("Could not find a playable video stream.")
             return
 
-        stream_url = html.unescape(source_match.group(1))
+        stream_url = html.unescape(source_match.group(1)).replace("\\u0026", "&").replace("\\/", "/")
         if stream_url.startswith("//"):
             stream_url = "https:" + stream_url
 

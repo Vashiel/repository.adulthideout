@@ -1770,3 +1770,43 @@ msgstr "Supprimer tous les flux personnalisés"
 msgctxt "#30891"
 msgid "Delete all custom streams?"
 msgstr "Voulez-vous vraiment supprimer tous les flux personnalisés ?"
+
+msgctxt "#31030"
+msgid "Confirm before downloading (show file size)"
+msgstr "Confirmer avant le téléchargement (afficher la taille)"
+
+msgctxt "#31031"
+msgid "Confirm Download"
+msgstr "Confirmer le téléchargement"
+
+msgctxt "#31032"
+msgid "File"
+msgstr "Fichier"
+
+msgctxt "#31033"
+msgid "Size"
+msgstr "Taille"
+
+msgctxt "#31034"
+msgid "~{} (estimated)"
+msgstr "~{} (estimée)"
+
+msgctxt "#31035"
+msgid "Unknown"
+msgstr "Inconnue"
+
+msgctxt "#31036"
+msgid "Free space"
+msgstr "Espace libre"
+
+msgctxt "#31037"
+msgid "Start download?"
+msgstr "Lancer le téléchargement ?"
+
+msgctxt "#31038"
+msgid "Download"
+msgstr "Télécharger"
+
+msgctxt "#31039"
+msgid "Cancel"
+msgstr "Annuler"

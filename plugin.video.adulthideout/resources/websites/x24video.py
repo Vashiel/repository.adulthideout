@@ -320,25 +320,21 @@ class X24Video(BaseWebsite):
 
         self.end_directory("videos")
 
-    def play_video(self, url):
+    def _extract_stream_url(self, url):
         html_content = self._get(url, referer=self.base_url)
         if not html_content:
-            self.notify_error("Could not load video page")
-            return
+            return None, "load_failed"
 
         stream_url = None
-        # 1. Direct video tag
         v_m = re.search(r'<video\b[^>]*src=["\']([^"\']+\.mp4[^"\']*)["\']', html_content, re.I)
         if v_m:
             stream_url = v_m.group(1)
 
-        # 2. Source tag
         if not stream_url:
             s_m = re.search(r'<source\b[^>]*src=["\']([^"\']+\.mp4[^"\']*)["\']', html_content, re.I)
             if s_m:
                 stream_url = s_m.group(1)
 
-        # 3. Iframe embed
         if not stream_url:
             ifr_m = re.search(r'<iframe\b[^>]*src=["\']([^"\']+)["\']', html_content, re.I)
             if ifr_m:
@@ -348,22 +344,39 @@ class X24Video(BaseWebsite):
                 if v2_m:
                     stream_url = v2_m.group(1)
 
+        if not stream_url:
+            return None, "not_found"
+
+        stream_url = urllib.parse.urljoin(url, stream_url)
+        try:
+            resp = self.session.get(
+                stream_url,
+                headers=self._headers(referer="https://playporn.click/"),
+                allow_redirects=False,
+                timeout=(5, 10),
+            )
+            if resp.status_code in (301, 302, 303, 307) and resp.headers.get("Location"):
+                stream_url = resp.headers["Location"]
+        except Exception:
+            pass
+        return stream_url, None
+
+    def resolve_recording_stream(self, url):
+        stream_url, _ = self._extract_stream_url(url)
+        if not stream_url:
+            return None
+        return {
+            "url": stream_url,
+            "headers": self._headers(referer="https://playporn.click/"),
+            "extension": "mp4",
+        }
+
+    def play_video(self, url):
+        stream_url, reason = self._extract_stream_url(url)
+        if reason == "load_failed":
+            self.notify_error("Could not load video page")
+            return
         if stream_url:
-            stream_url = urllib.parse.urljoin(url, stream_url)
-
-            # Follow 302 redirect directly in Python to storage server
-            try:
-                resp = self.session.get(
-                    stream_url,
-                    headers=self._headers(referer="https://playporn.click/"),
-                    allow_redirects=False,
-                    timeout=(5, 10),
-                )
-                if resp.status_code in (301, 302, 303, 307) and resp.headers.get("Location"):
-                    stream_url = resp.headers["Location"]
-            except Exception:
-                pass
-
             try:
                 ctrl = X24ProxyController(stream_url)
                 local_url = ctrl.start()

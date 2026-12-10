@@ -183,14 +183,14 @@ class HeavyRWebsite(BaseWebsite):
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
                 "Referer": "https://www.heavy-r.com/",
             }
-            stream_url = video_url + "|" + urllib.parse.urlencode(headers)
-            return {"url": stream_url, "headers": headers}
+            return {"url": video_url, "headers": headers}
         return None
 
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)
         if resolved:
-            li = xbmcgui.ListItem(path=resolved["url"])
+            play_url = resolved["url"] + "|" + urllib.parse.urlencode(resolved["headers"]) if resolved.get("headers") else resolved["url"]
+            li = xbmcgui.ListItem(path=play_url)
             li.setProperty("IsPlayable", "true")
             li.setMimeType("video/mp4")
             xbmcplugin.setResolvedUrl(self.addon_handle, True, li)
