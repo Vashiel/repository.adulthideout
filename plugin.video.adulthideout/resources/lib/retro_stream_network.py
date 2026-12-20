@@ -18,6 +18,27 @@ from resources.lib.base_website import BaseWebsite
 
 CORE_ENDPOINT = "http://127.0.0.1:8191/v1"
 
+
+class _ChallengeProgress:
+    """Background progress dialog while the Core solves an interactive challenge."""
+
+    def __init__(self):
+        self.dialog = None
+        try:
+            self.dialog = xbmcgui.DialogProgressBG()
+            self.dialog.create("AdultHideout", "Checking Cloudflare protection - this can take up to ~45 seconds.")
+        except Exception:
+            self.dialog = None
+
+    def close(self):
+        if self.dialog is not None:
+            try:
+                self.dialog.close()
+            except Exception:
+                pass
+            self.dialog = None
+
+
 class RetroStreamNetworkWebsite(BaseWebsite):
     label = "Retro Stream"
     search_param = "s"
@@ -53,6 +74,7 @@ class RetroStreamNetworkWebsite(BaseWebsite):
             return ""
 
     def _load_cached_cookies(self):
+        self._clearance_fresh = False
         try:
             cached = None
             prop = xbmcgui.Window(10000).getProperty(f"AdultHideout.Clearance.{self.name}")
@@ -83,6 +105,7 @@ class RetroStreamNetworkWebsite(BaseWebsite):
                             self.session.cookies.set(name, val)
                     if cached.get("ua"):
                         self.headers["User-Agent"] = cached["ua"]
+                    self._clearance_fresh = bool(cached.get("cookies"))
                     self.logger.info("[%s] Applied cached clearance (age=%.1fs, cookies=%s, ua=%s)",
                                      self.name, age, list(cached.get("cookies", {}).keys()), self.headers.get("User-Agent"))
                 else:
@@ -243,64 +266,78 @@ class RetroStreamNetworkWebsite(BaseWebsite):
                 return cached_page
 
         background = getattr(self, "adult_hideout_background_harvest", False)
-        # A background harvest must not hold the search queue; an interactive call may wait.
-        deadline = time.monotonic() + (8 if background else 30)
         self._load_cached_cookies()
-        headers = dict(self.headers)
-        if referer:
-            headers["Referer"] = referer
+        self._challenge_progress = _ChallengeProgress() if (
+            not background and not getattr(self, "_clearance_fresh", False)
+        ) else None
 
-        # 1. Direct GET. No core_bypass(): core_transport.install() already routes page
-        #    GETs through the Core first (default.py:25); the plain request is its fallback.
-        direct_resp = None
         try:
-            cookie_names = [c.name for c in self.session.cookies]
-            self.logger.info("[%s] Direct GET %s with cookies=%s, UA=%s",
-                             self.name, url, cookie_names, headers.get("User-Agent"))
-            remaining = max(2.0, deadline - time.monotonic())
-            timeout = min(6.0 if background else 10.0, remaining)
-            direct_resp = self.session.get(url, headers=headers, timeout=timeout, allow_redirects=True)
-        except Exception as exc:
-            self.logger.warning("[%s] Request failed for %s: %s", self.name, url, exc)
+            # A background harvest must not hold the search queue. An interactive call waits
+            # long enough for the Core's browser solver to finish a fresh challenge in one go.
+            deadline = time.monotonic() + (8 if background else 45)
+            headers = dict(self.headers)
+            if referer:
+                headers["Referer"] = referer
 
-        if direct_resp is not None:
-            resp_headers = getattr(direct_resp, "headers", None) or {}
-            resp_text = getattr(direct_resp, "text", "") or ""
-            mitigated = self._cf_mitigated_value(direct_resp)
-            self.logger.info("[%s] Direct GET %s -> HTTP %s (ray=%s, mitigated=%s, len=%dB, preview=%.60s)",
-                             self.name, url, direct_resp.status_code, resp_headers.get("cf-ray"),
-                             mitigated or None, len(resp_text), resp_text.strip().replace("\n", " "))
-            # A 200 alone does not prove a page: Cloudflare answers a challenge with 200 and
-            # marks it only in the cf-mitigated header. Same test as before the transfer.
-            challenged = self.catalog_forbidden(direct_resp, confirmed_challenge_only=True)
-            if direct_resp.status_code == 200 and self._usable_html(resp_text) and not challenged:
-                self._persist_session_clearance(url)
-                if cache_ttl > 0:
-                    self._save_cached_page(url, resp_text)
-                return resp_text
-            # A confirmed challenge is no longer a reason to stop: the solver runs exactly
-            # here (wowxxx.py:137-138 then :150-191). The distinction only stays in the message.
-            self.logger.warning("[%s] Direct GET unusable for %s (HTTP %s, mitigated=%s); asking the solver",
-                                self.name, url, direct_resp.status_code, mitigated or None)
+            # 1. Direct GET. No core_bypass(): core_transport.install() already routes page
+            #    GETs through the Core first (default.py:25); the plain request is its fallback.
+            direct_resp = None
+            try:
+                cookie_names = [c.name for c in self.session.cookies]
+                self.logger.info("[%s] Direct GET %s with cookies=%s, UA=%s",
+                                 self.name, url, cookie_names, headers.get("User-Agent"))
+                remaining = max(2.0, deadline - time.monotonic())
+                timeout = min(6.0 if background else 25.0, remaining)
+                direct_resp = self.session.get(url, headers=headers, timeout=timeout, allow_redirects=True)
+            except Exception as exc:
+                self.logger.warning("[%s] Request failed for %s: %s", self.name, url, exc)
 
-        # 2. Solver fallback (FlareSolverr-compatible API on 127.0.0.1:8191), bounded by the deadline.
-        for attempt in range(1 if background else 2):
-            budget = deadline - time.monotonic()
-            if budget <= 3:
-                break
-            solution = self._core_solution(url, budget - 1.0)
-            if solution is None:
-                break
-            body = self._accept_solution(url, solution, cache_ttl)
-            if body:
-                return body
-            if int(solution.get("status") or 0) not in (403, 503):
-                break
+            if direct_resp is not None:
+                resp_headers = getattr(direct_resp, "headers", None) or {}
+                resp_text = getattr(direct_resp, "text", "") or ""
+                mitigated = self._cf_mitigated_value(direct_resp)
+                self.logger.info("[%s] Direct GET %s -> HTTP %s (ray=%s, mitigated=%s, len=%dB, preview=%.60s)",
+                                 self.name, url, direct_resp.status_code, resp_headers.get("cf-ray"),
+                                 mitigated or None, len(resp_text), resp_text.strip().replace("\n", " "))
+                # A 200 alone does not prove a page: Cloudflare answers a challenge with 200 and
+                # marks it only in the cf-mitigated header. Same test as before the transfer.
+                challenged = self.catalog_forbidden(direct_resp, confirmed_challenge_only=True)
+                if direct_resp.status_code == 200 and self._usable_html(resp_text) and not challenged:
+                    self._persist_session_clearance(url)
+                    if cache_ttl > 0:
+                        self._save_cached_page(url, resp_text)
+                    return resp_text
+                # A confirmed challenge is no longer a reason to stop: the solver runs exactly
+                # here (wowxxx.py:137-138 then :150-191). The distinction only stays in the message.
+                self.logger.warning("[%s] Direct GET unusable for %s (HTTP %s, mitigated=%s); asking the solver",
+                                    self.name, url, direct_resp.status_code, mitigated or None)
 
-        if direct_resp is not None:
-            self.catalog_forbidden(direct_resp)
-        self.logger.error("[%s] Could not load %s", self.name, url)
-        return ""
+            if not background and self._challenge_progress is None:
+                self._challenge_progress = _ChallengeProgress()
+
+            # 2. Solver fallback (FlareSolverr-compatible API on 127.0.0.1:8191), bounded by the deadline.
+            for attempt in range(1 if background else 2):
+                budget = deadline - time.monotonic()
+                if budget <= 3:
+                    break
+                solution = self._core_solution(url, budget - 1.0)
+                if solution is None:
+                    break
+                body = self._accept_solution(url, solution, cache_ttl)
+                if body:
+                    return body
+                if int(solution.get("status") or 0) not in (403, 503):
+                    break
+
+            if direct_resp is not None:
+                self.catalog_forbidden(direct_resp)
+            self.logger.error("[%s] Could not load %s", self.name, url)
+            return ""
+        finally:
+            progress = getattr(self, "_challenge_progress", None)
+            self._challenge_progress = None
+            if progress is not None:
+                progress.close()
 
 
     @staticmethod

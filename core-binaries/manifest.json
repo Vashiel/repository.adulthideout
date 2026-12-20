@@ -1,102 +1,102 @@
 {
-    "version": "1.0.7",
+    "version": "1.0.8",
     "platforms": {
         "android-armeabi-v7a": [
             {
                 "name": "libadulthideout_core.so",
-                "size": 8325756,
-                "sha256": "beabc1fee7e6da52e2e94c0862db171c49813a2c442fac273b11dad6a773ebcd"
+                "size": 8327036,
+                "sha256": "88fd70eb06760de3559969ac6c1c44bd50bc823bc34c494d8264f5377954cbf2"
             }
         ],
         "windows-x86_64": [
             {
                 "name": "adulthideout-core.exe",
-                "size": 11193856,
-                "sha256": "d9ad9c4494766f27e8e9c5c5d1456892a3e3fa15e358521f454ed9aea3053645"
+                "size": 11069952,
+                "sha256": "f8d9ca9ea542defa0166067ce96545a2d0669cf96cbdd4ec18f13e5073a53af2"
             },
             {
                 "name": "adulthideout_core.dll",
-                "size": 14458368,
-                "sha256": "8c99fa9958287bf61bdce1fdc68909d0df5c8e95e39bdc0d3644d08857d30aca"
+                "size": 10731008,
+                "sha256": "8e9a93c90ecf72e8cbbe77608b99664e1b9d482bd5f5beb3926c371c18ab7e7a"
             }
         ],
         "darwin-arm64": [
             {
                 "name": "adulthideout-core",
-                "size": 9353760,
-                "sha256": "9aa841fc30ff8903a765b2c560dc981d269a842b98052439f2ef179728207ae1"
+                "size": 9353744,
+                "sha256": "8113278364a402360952f0b34011170763789890d895f94f07396885f50b86d5"
             },
             {
                 "name": "libadulthideout_core.dylib",
                 "size": 8938400,
-                "sha256": "43fb6ca365f3ab082115c1c5a37512b8aa92d7ee9c137a08489fe75b3fe4a2fd"
+                "sha256": "53a7a49207bbe1336468e974ad924003b0746142ba9d6d89011b90bee89f7ffc"
             }
         ],
         "linux-aarch64": [
             {
                 "name": "adulthideout-core",
-                "size": 9936080,
-                "sha256": "c46706ed34d3ad906be87a783378d8ab1f0eeac80e3f1317b2777617fa2153d3"
+                "size": 9937744,
+                "sha256": "b9955ae157904297b9f00344c781dec92e05c84d02ad61474d48e430cc923d20"
             },
             {
                 "name": "libadulthideout_core.so",
-                "size": 9736112,
-                "sha256": "beee003681e04b778c17d7b9756e7d4f09b516b1f3b6f58c71980e673281c28c"
+                "size": 9741296,
+                "sha256": "0b89576231e7b6520490321c01742b7d775551ea1d2f849480c51be597ab5a73"
             }
         ],
         "android-arm64-v8a": [
             {
                 "name": "libadulthideout_core.so",
-                "size": 10897640,
-                "sha256": "8cc345fe64c15eddcdb921533c65ff49d889eb15043cdbd1927e53e39507d27d"
+                "size": 10898536,
+                "sha256": "28279af9211a5013245a3bdd5c7402c163c7d772604ee77fb5329a01876a9dc4"
             }
         ],
         "darwin-x86_64": [
             {
                 "name": "adulthideout-core",
                 "size": 10427616,
-                "sha256": "6241f8d160d94f15f181b24bf7318cc6649fc6ad607ee2f5882812b4bed4c875"
+                "sha256": "a5f523b1f58e71d6104a144e047c3726507de266c74188baaf36c99e65f4edd1"
             },
             {
                 "name": "libadulthideout_core.dylib",
-                "size": 9998976,
-                "sha256": "07fbb0a07f7568f4c37dda3e0a7257fac7bd76ab7e17b38a9832cc6c586c7059"
+                "size": 10003104,
+                "sha256": "8dc81079cf3700c5774d0b1235d47aa669f553e47b6be4ac120cd96dea84b6d3"
             }
         ],
         "linux-x86_64": [
             {
                 "name": "adulthideout-core",
-                "size": 11414032,
-                "sha256": "937bce606b2a2b8ffb2b240a6e6d072363758d70b3c071677710542955a8a1c1"
+                "size": 11416080,
+                "sha256": "7d5559842a159678cf40d40b7a667d83d261a3dfb701c5909baf46a51c9a7ad8"
             },
             {
                 "name": "libadulthideout_core.so",
-                "size": 11197656,
-                "sha256": "c9eeb726e58dfe3252087a886a9fbcbc0a4a3f7acee6dcde53bf956686b20bcc"
+                "size": 11199128,
+                "sha256": "190e2c9d3b2efb8c06422ad814e284a08af3412327f88c5404e6b3cf83972f26"
             }
         ],
         "linux-armv7": [
             {
                 "name": "adulthideout-core",
-                "size": 9219816,
-                "sha256": "712aa5a92088ca87bea33b2c63fb30a9dd10e2a041ba532b8adcba006b60d380"
+                "size": 9222632,
+                "sha256": "1df8f0e85c70f45bdb2f2b43afe053c66ec31ef3e2932f6a3027dd1a0f5fd59c"
             },
             {
                 "name": "libadulthideout_core.so",
-                "size": 8849856,
-                "sha256": "79e258d1792c46d5afa0187f9196ca90c2c22d7a3d5df677949e80b94c82a274"
+                "size": 8852032,
+                "sha256": "73e243711839a295616ffb026346ced248377b15653fc3082be23764a1347c62"
             }
         ],
         "windows-x86": [
             {
                 "name": "adulthideout-core.exe",
-                "size": 9949696,
-                "sha256": "631bb40eefc62c64a34e1901ebfc10f409163a77de5c7fda1ac10070e2b3fa43"
+                "size": 9952256,
+                "sha256": "393474b8b43c35cbc0a1fcdfd2ac02824ff16d935884414dd665b376e768e8e6"
             },
             {
                 "name": "adulthideout_core.dll",
-                "size": 9789952,
-                "sha256": "22df6df9907bff29d883d833a57b46bf94bbd33c6b49179015d6e211a7b3817b"
+                "size": 9792000,
+                "sha256": "55cf20ca99141cf095557cb33beb46b0e5b30f8809c9ad908878b86a80f81543"
             }
         ]
     }
