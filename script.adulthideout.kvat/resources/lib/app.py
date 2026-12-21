@@ -19,6 +19,7 @@ from adulthideout_kvat_core import (
     CHECK_ORDER,
     build_report,
     cleanup_old_reports,
+    core_health,
     ensure_directories,
     list_websites,
     now_iso,
@@ -56,13 +57,7 @@ def parse_arguments(arguments):
 
 
 def timeout_for_mode(mode):
-    if mode == "full":
-        return 95
-    if mode in ("detail", "playback"):
-        return 55
-    if mode == "smart":
-        return 35
-    return 20
+    return 95 if mode == "full" else SITE_TIMEOUT
 
 
 def stop_worker():
@@ -70,7 +65,10 @@ def stop_worker():
     MONITOR.waitForAbort(0.5)
 
 
-def stop_active_test():
+def stop_active_test(mode):
+    if mode != "full":
+        stop_worker()
+        return
     try:
         xbmc.executebuiltin("PlayerControl(Stop)")
     except Exception:
@@ -121,11 +119,12 @@ def timeout_result(site, mode):
     }
 
 
-def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=None, parallel=None):
+def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=None, parallel=None, core_ready=True):
     ensure_directories()
     if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower():
         # Tactile has no RunScript, so the sites are tested here, many at once.
-        return run_parallel(list(sites or []), mode, progress_callback, cancelled_callback, workers=parallel)
+        return run_parallel(list(sites or []), mode, progress_callback, cancelled_callback,
+                            workers=parallel, core_ready=core_ready)
     pending = list(sites or [])
     completed = []
     cancelled = False
@@ -133,23 +132,38 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
         token = uuid.uuid4().hex
         job_path = os.path.join(JOBS_PATH, "job-{}.json".format(token))
         result_path = os.path.join(JOBS_PATH, "result-{}.json".format(token))
-        write_json(job_path, {"sites": pending, "mode": mode, "parallel": parallel})
+        write_json(job_path, {"sites": pending, "mode": mode, "parallel": parallel, "core_ready": core_ready})
         command = 'RunScript("{}","{}","{}")'.format(WORKER_PATH, job_path, result_path)
         xbmc.executebuiltin(command)
 
         segment_results = []
         current_site = pending[0]
         # A parallel worker reports every finished site and ends hung ones itself after SITE_TIMEOUT.
-        deadline = time.time() + (max(SITE_TIMEOUT + 60, timeout_for_mode(mode)) if len(pending) > 1 else timeout_for_mode(mode))
+        # Give the worker time to publish its own TIMEOUT before stopping the script.
+        grace = 60 if len(pending) > 1 else 5
+        deadline = time.monotonic() + timeout_for_mode(mode) + grace
         segment_complete = False
+        last_snapshot = None
+        last_screened = 0
         try:
             while not MONITOR.abortRequested():
-                state = read_json(result_path, None) if os.path.exists(result_path) else None
+                try:
+                    stat = os.stat(result_path)
+                    signature = (stat.st_mtime_ns, stat.st_size)
+                except OSError:
+                    signature = None
+                state = read_json(result_path) if signature and signature != last_snapshot else None
                 if isinstance(state, dict):
+                    last_snapshot = signature
+                    screened = state.get("screened") if mode == "quick" else None
                     snapshot = state.get("results")
                     if isinstance(snapshot, list):
-                        if state.get("parallel") and len(snapshot) > len(segment_results):
-                            deadline = time.time() + SITE_TIMEOUT + 30
+                        # A screening warning is still work completed. It is not a final
+                        # site result until Kodi has checked the directory separately.
+                        if state.get("parallel") and (len(snapshot) > len(segment_results)
+                                                      or (screened or 0) > last_screened):
+                            deadline = time.monotonic() + SITE_TIMEOUT + 30
+                            last_screened = max(last_screened, screened or 0)
                         segment_results = snapshot
                     reported_site = str(state.get("current_site") or "")
                     if state.get("parallel"):
@@ -157,22 +171,27 @@ def run_worker_batch(sites, mode, progress_callback=None, cancelled_callback=Non
                     elif reported_site and reported_site != current_site:
                         current_site = reported_site
                         batch_running = len(pending) > 1 and len(segment_results) == 0
-                        deadline = time.time() + (120 if batch_running else timeout_for_mode(mode))
+                        deadline = time.monotonic() + (120 if batch_running else timeout_for_mode(mode))
                     if progress_callback:
-                        progress_callback(len(completed) + len(segment_results), current_site)
+                        done = len(completed) + len(segment_results)
+                        if screened is not None and screened > len(segment_results):
+                            progress_callback(done, current_site, screened=len(completed) + screened)
+                        else:
+                            progress_callback(done, current_site)
                     if state.get("state") == "complete":
                         completed.extend(segment_results)
+                        cancelled = bool(state.get("cancelled")) or len(segment_results) != len(pending)
                         pending = []
                         segment_complete = True
                         break
 
                 if cancelled_callback and cancelled_callback():
                     cancelled = True
-                    stop_active_test()
+                    stop_active_test(mode)
                     completed.extend(segment_results)
                     break
-                if time.time() >= deadline:
-                    stop_active_test()
+                if time.monotonic() >= deadline:
+                    stop_active_test(mode)
                     completed.extend(segment_results)
                     done = {item.get("site") for item in segment_results}
                     remaining = [site for site in pending if site not in done]
@@ -195,8 +214,9 @@ def report_filename():
     return os.path.join(REPORTS_PATH, "adult-hideout-diagnostics-{}-{}.json".format(stamp, suffix))
 
 
-def save_report(mode, results, started_at, cancelled=False):
-    report = build_report(mode, results, started_at, cancelled=cancelled)
+def save_report(mode, results, started_at, cancelled=False, requested_sites=None, health=None):
+    report = build_report(mode, results, started_at, cancelled=cancelled,
+                          requested_sites=requested_sites, health=health)
     path = report_filename()
     write_json(path, report)
     cleanup_old_reports()
@@ -245,9 +265,9 @@ def repair_lines(sites):
                 reason = text(30048, "playback broken") if "stream" in detail.lower() else text(30047, "no videos listed")
             repairs.append("{}  -  {}{}".format(label, reason, ": " + detail[:90] if detail else ""))
         elif status == "WARNING":
-            names = [name for name in CHECK_ORDER if name != "core" and (checks.get(name) or {}).get("status") not in (None, "PASS")]
+            names = [name for name in CHECK_ORDER if name != "core" and (checks.get(name) or {}).get("status") not in (None, "PASS", "SKIPPED")]
             if item.get("first_attempt"):
-                names.insert(0, text(30052, "failed while many websites were tested, passed on its own"))
+                names.insert(0, text(30052, "failed on the first attempt, recovered on retest"))
             hints.append("{}  -  {}".format(label, ", ".join(names) or sanitize_text(item.get("error"))[:90]))
     return repairs, hints
 
@@ -257,7 +277,7 @@ def repair_lines(sites):
 RETEST_PARALLEL = 4
 
 
-def retest_failed_results(results, progress, labels):
+def retest_failed_results(results, progress, labels, core_ready=True):
     """Second pass for FAILED/TIMEOUT sites; a site that passes alone becomes a hint. Returns cancelled."""
     failed = [item.get("site") for item in results if item.get("status") in ("FAILED", "TIMEOUT") and item.get("site")]
     if not failed:
@@ -269,29 +289,43 @@ def retest_failed_results(results, progress, labels):
             "{}: {} ({}/{})".format(
                 text(30053, "Retesting failed websites"),
                 labels.get(current_site, website_label(current_site)),
-                min(done + 1, len(failed)), len(failed),
+                min(done, len(failed)), len(failed),
             ),
         )
 
     retested, cancelled = run_worker_batch(
-        failed, "smart", progress_callback=update, cancelled_callback=progress.iscanceled, parallel=RETEST_PARALLEL)
+        failed, "retest", progress_callback=update, cancelled_callback=progress.iscanceled,
+        parallel=RETEST_PARALLEL, core_ready=core_ready)
     by_site = {item.get("site"): index for index, item in enumerate(results)}
     for again in retested:
         index = by_site.get(again.get("site"))
-        if index is None or again.get("status") in ("FAILED", "TIMEOUT"):
+        if index is None:
             continue
         first = results[index]
+        if again.get("status") not in ("PASS", "WARNING"):
+            first["retest"] = {"status": again.get("status"), "error": again.get("error")}
+            continue
+        again["mode"] = first.get("mode", "smart")
         again["status"] = "WARNING"
         again["first_attempt"] = {"status": first.get("status"), "error": first.get("error")}
         again["error"] = "; ".join(filter(None, [
-            text(30052, "failed while many websites were tested, passed on its own"), again.get("error")]))
+            text(30052, "failed on the first attempt, recovered on retest"), again.get("error")]))
         results[index] = again
     return cancelled
 
 
 def show_report(report, path=""):
     summary = report.get("summary") or report_summary(report.get("sites") or [])
-    lines = [summary_message(summary), ""]
+    run = report.get("run") or {}
+    health = (report.get("environment") or {}).get("core") or {}
+    lines = []
+    if run.get("cancelled") or run.get("complete") is False:
+        lines.append(text(30054, "Incomplete check"))
+    if "requested" in run:
+        lines.append("{}/{}  ({})".format(run["completed"], run["requested"], run.get("mode", "")))
+    if health:
+        lines.append("Core: {}".format(health.get("version") or text(30055, "Unavailable")))
+    lines.extend([summary_message(summary), ""])
     repairs, hints = repair_lines(report.get("sites") or [])
     if repairs:
         lines.extend(["{} ({})".format(text(30045, "Needs repair"), len(repairs))] + repairs + [""])
@@ -311,7 +345,7 @@ def show_report(report, path=""):
                 if status:
                     counts[status] = counts.get(status, 0) + 1
             lines.append("{:<11} {}".format(name, "  ".join(
-                "{} {}".format(status, counts[status]) for status in ("PASS", "WARNING", "FAILED") if status in counts
+                "{} {}".format(status, counts[status]) for status in ("PASS", "WARNING", "FAILED", "SKIPPED") if status in counts
             )))
         lines.append("")
     if problem_sites:
@@ -322,7 +356,7 @@ def show_report(report, path=""):
                 lines.append("{}  {}".format(item.get("status", "FAILED"), item.get("label") or item.get("site")))
                 for name in CHECK_ORDER:
                     entry = checks.get(name) or {}
-                    if entry.get("status") not in (None, "PASS"):
+                    if entry.get("status") not in (None, "PASS", "SKIPPED"):
                         lines.append("    {} {}: {}".format(entry["status"], name, sanitize_text(entry.get("detail"))))
                 continue
             detail = item.get("error")
@@ -349,6 +383,14 @@ def show_report(report, path=""):
     xbmcgui.Dialog().textviewer(text(30000, "AdultHideout Diagnostics"), "\n".join(lines))
 
 
+class _QuietProgress:
+    def update(self, *args):
+        pass
+
+    def iscanceled(self):
+        return MONITOR.abortRequested()
+
+
 def run_sites(sites, mode, show_result=True):
     if not sites:
         xbmcgui.Dialog().notification(
@@ -366,37 +408,49 @@ def run_sites(sites, mode, show_result=True):
         return
 
     started_at = now_iso()
-    progress = xbmcgui.DialogProgress()
-    progress.create(text(30000, "AdultHideout Diagnostics"), text(30029, "Preparing tests..."))
+    health = core_health()
+    core_ready = health["status"] == "ready"
+    progress = _QuietProgress()
+    if show_result:
+        progress = xbmcgui.DialogProgress()
+        title = text(30000, "AdultHideout Diagnostics")
+        version = health.get("version") or text(30055, "Unavailable")
+        progress.create("{} | Core: {}".format(title, version), text(30029, "Preparing tests..."))
     results = []
     cancelled = False
     try:
-        total = len(sites)
         labels = {site["id"]: site["label"] for site in sites}
+        total = len(labels)
 
-        def update_progress(done, current_site):
+        def update_progress(done, current_site, screened=None):
+            line = labels.get(current_site, website_label(current_site))
+            if screened is not None:
+                line = "{} {}/{} | {}".format(text(30042, "Fast screening..."), screened, total, line)
             progress.update(
                 int((done * 100) / max(total, 1)),
                 "{} ({}/{})".format(
-                    labels.get(current_site, website_label(current_site)),
-                    min(done + 1, total),
+                    line,
+                    min(done, total),
                     total,
                 ),
             )
 
         results, cancelled = run_worker_batch(
-            [site["id"] for site in sites],
+            list(labels),
             mode,
             progress_callback=update_progress,
             cancelled_callback=progress.iscanceled,
+            parallel=RETEST_PARALLEL if mode == "detail" else None,
+            core_ready=core_ready,
         )
-        if mode == "smart" and len(sites) > 1 and not cancelled:
-            cancelled = retest_failed_results(results, progress, labels)
+        if mode == "smart" and total > 1 and not cancelled:
+            cancelled = retest_failed_results(results, progress, labels, core_ready=core_ready)
         progress.update(100, text(30030, "Writing report..."))
     finally:
-        progress.close()
+        if show_result:
+            progress.close()
 
-    path, report = save_report(mode, results, started_at, cancelled=cancelled)
+    path, report = save_report(mode, results, started_at, cancelled=cancelled, requested_sites=labels, health=health)
     if show_result:
         show_report(report, path)
 
@@ -420,12 +474,12 @@ def run_smart_scan(sites, show_result=True):
         total = len(sites)
         labels = {site["id"]: site["label"] for site in sites}
 
-        def update_screening(done, current_site):
+        def update_screening(done, current_site, screened=None):
             progress.update(
                 int((done * 70) / max(total, 1)),
                 "{} ({}/{})".format(
                     labels.get(current_site, website_label(current_site)),
-                    min(done + 1, total),
+                    min(screened if screened is not None else done + 1, total),
                     total,
                 ),
             )
@@ -579,7 +633,7 @@ def retest_failed():
         return
     sites = [site for site in list_websites() if site["id"] in failed_ids]
     mode = str((report.get("run") or {}).get("mode") or "smart")
-    if mode == "quick":
+    if mode in ("quick", "smart"):
         mode = "detail"
     run_sites(sites, mode)
 
@@ -596,7 +650,7 @@ def select_websites():
         text(30036, "Test mode"),
         [
             text(30001, "Standard check (Websites, listings & stream test)"),
-            text(30007, "Express check (Servers & reachability only)"),
+            text(30007, "Express check (listings & thumbnails)"),
             text(30002, "Kodi player test (visible playback)"),
         ],
     )
@@ -610,7 +664,7 @@ def confirm_all(mode, count):
     if mode == "smart":
         message = text(
             30044,
-            "Tests websites, listings, thumbnails, and verifies stream resolution and stream reachability for each website.",
+            "Checks listings, up to nine thumbnails, a sample stream and supported Core searches without starting playback.",
         )
     elif mode == "full":
         message = text(
@@ -620,7 +674,7 @@ def confirm_all(mode, count):
     else:
         message = text(
             30038,
-            "This express check quickly tests server reachability and homepages of all websites.",
+            "Checks video listings and up to five thumbnails per website without starting playback.",
         )
     return xbmcgui.Dialog().yesno(
         text(30000, "AdultHideout Diagnostics"),
@@ -631,7 +685,7 @@ def confirm_all(mode, count):
 def show_main_menu():
     options = [
         text(30001, "Standard check all websites (listings & streams)"),
-        text(30007, "Express check all websites (servers only)"),
+        text(30007, "Express check (listings & thumbnails)"),
         text(30003, "Select websites"),
         text(30004, "Retest failed"),
         text(30005, "Previous reports"),

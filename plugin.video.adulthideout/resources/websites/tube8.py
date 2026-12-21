@@ -9,6 +9,7 @@ import xbmcgui
 import xbmcplugin
 import threading
 import socket
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from resources.lib.base_website import BaseWebsite
 
@@ -18,12 +19,15 @@ try:
 except ImportError:
     _HAS_CF = False
 _PROXY_INSTANCE = None
+_PROXY_STOP = None
 _PROXY_LOCK = threading.Lock()
+PROXY_IDLE_SECONDS = 600
 
 class ThumbProxyHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args): return
 
     def do_GET(self):
+        self.server.last_access = time.monotonic()
         query = urllib.parse.urlparse(self.path).query
         params = urllib.parse.parse_qs(query)
         url = params.get('url', [None])[0]
@@ -73,12 +77,27 @@ class ThumbProxyServer(ThreadingHTTPServer):
         adapter = requests.adapters.HTTPAdapter(pool_connections=20, pool_maxsize=20)
         self.session.mount('http://', adapter)
         self.session.mount('https://', adapter)
+        self.last_access = time.monotonic()
         super().__init__(server_address, RequestHandlerClass)
 
-def start_thumb_proxy(scraper):
-    global _PROXY_INSTANCE
+# Kodi waits for every thread of a plugin call before that call ends, and on exit 5 s for each
+# call still running. Stop with Kodi, or once Kodi has stopped asking for thumbnails.
+def _stop_when_idle(server, stop):
+    global _PROXY_INSTANCE, _PROXY_STOP
+    monitor = xbmc.Monitor()
+    while not stop.wait(0.5) and not monitor.abortRequested() and time.monotonic() - server.last_access < PROXY_IDLE_SECONDS:
+        pass
     with _PROXY_LOCK:
-        if _PROXY_INSTANCE:
+        if _PROXY_STOP is stop:
+            _PROXY_INSTANCE = _PROXY_STOP = None
+    server.shutdown()
+    server.server_close()
+    server.session.close()
+
+def start_thumb_proxy(scraper):
+    global _PROXY_INSTANCE, _PROXY_STOP
+    with _PROXY_LOCK:
+        if _PROXY_INSTANCE and not _PROXY_STOP.is_set():
             return _PROXY_INSTANCE
         
         # Find a free port
@@ -89,6 +108,8 @@ def start_thumb_proxy(scraper):
         server = ThumbProxyServer(('127.0.0.1', port), ThumbProxyHandler, scraper)
         t = threading.Thread(target=server.serve_forever, name="Tube8ThumbProxy", daemon=True)
         t.start()
+        _PROXY_STOP = threading.Event()
+        threading.Thread(target=_stop_when_idle, args=(server, _PROXY_STOP), name="Tube8ThumbProxyStop", daemon=True).start()
         _PROXY_INSTANCE = port
         xbmc.log(f"[Tube8] Thumbnail Proxy started on port {port}", xbmc.LOGINFO)
         return port
@@ -96,7 +117,7 @@ def start_thumb_proxy(scraper):
 class Tube8(BaseWebsite):
     NAME = 'tube8'
     BASE_URL = 'https://www.tube8.com'
-    SEARCH_URL = 'https://www.tube8.com/searches.html?q=%s&page=%d'
+    SEARCH_URL = 'https://www.tube8.com/searches.html/?q=%s&page=%d'  # without the slash: 301
     
     sort_options = ['Newest', 'Most Viewed', 'Top Rated', 'Longest']
     sort_paths = {
@@ -117,7 +138,6 @@ class Tube8(BaseWebsite):
         super(Tube8, self).__init__(self.NAME, self.BASE_URL, self.SEARCH_URL, addon_handle, addon=addon)
         self.scraper = None
         self._initialize_scraper()
-        self.proxy_port = start_thumb_proxy(self.scraper)
         self._set_age_cookie()
 
     def _get_proxied_thumb(self, url):
@@ -128,7 +148,15 @@ class Tube8(BaseWebsite):
                 return url
             url = urllib.parse.urljoin(self.BASE_URL, url)
         encoded = base64.urlsafe_b64encode(url.encode('utf-8')).decode('ascii').rstrip('=')
-        return f"http://127.0.0.1:{self.proxy_port}/thumb.jpg?b64={encoded}"
+        # Started on first use and again after an idle stop (Tactile keeps the instance).
+        port = start_thumb_proxy(self.scraper)
+        return f"http://127.0.0.1:{port}/thumb.jpg?b64={encoded}"
+
+    def close_diagnostic_resources(self):
+        # An isolated Express worker has no skin waiting for more thumbnails.
+        with _PROXY_LOCK:
+            if _PROXY_STOP is not None:
+                _PROXY_STOP.set()
 
     def _initialize_scraper(self):
         if _HAS_CF:
@@ -216,7 +244,8 @@ class Tube8(BaseWebsite):
 
         html_content = r.text
 
-        article_pattern = r'(<article class="video-box[^"]*.*?</article>)'
+        # 12/2026: <article data-testid="video-box" class="video-box ...">, class is no longer first.
+        article_pattern = r'(<article\b[^>]*\bclass="video-box[^"]*.*?</article>)'
         snippets = re.findall(article_pattern, html_content, re.DOTALL | re.IGNORECASE)
         for item in snippets:
             try:

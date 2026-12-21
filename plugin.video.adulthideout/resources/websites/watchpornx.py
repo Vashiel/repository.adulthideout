@@ -15,6 +15,18 @@ class WatchPornX(ResolverWordPressTube):
             "watchpornx", "WatchPornX", "https://watchpornx.com/", addon_handle, addon
         )
 
+    def _listing_items(self, url, page):
+        # The REST API lists posts without featured media and in another order than the site
+        # (12/2026), so its artwork could not be matched; the theme's cards carry it.
+        items, has_next = self._html_video_items(url, page)
+        if not items:
+            return super()._listing_items(url, page)
+        for item in items:
+            # Card titles come from the image alt: "Watch <title> Porn Online Free".
+            title = re.sub(r"^Watch\s+(.+?)\s+Porn Online Free$", r"\1", item["title"])
+            item["title"] = item["info"]["title"] = item["info"]["plot"] = title
+        return items, has_next
+
     def _mirrors(self, url):
         page_html = self._get(url, referer=self.base_url) or ""
         embed = re.search(r'"embedUrl"\s*:\s*"([^"]+/video-embed/\d+)"', page_html)

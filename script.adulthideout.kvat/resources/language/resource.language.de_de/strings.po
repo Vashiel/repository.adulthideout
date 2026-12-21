@@ -34,8 +34,8 @@ msgid "Export latest report"
 msgstr "Neuesten Bericht exportieren"
 
 msgctxt "#30007"
-msgid "Quick listing check all websites"
-msgstr "Express-Check (nur Server & Erreichbarkeit)"
+msgid "Express check (listings & thumbnails)"
+msgstr "Express-Check (Videolisten & Vorschaubilder)"
 
 msgctxt "#30020"
 msgid "Total"
@@ -110,8 +110,8 @@ msgid "This test visibly plays and seeks one video per website and may take seve
 msgstr "Dieser Test spielt pro Website sichtbar ein Video ab, führt einen Seek aus und kann mehrere Stunden dauern."
 
 msgctxt "#30038"
-msgid "This test checks every website listing and first thumbnail and may take some time."
-msgstr "Dieser Express-Check prüft blitzschnell nur die Server-Erreichbarkeit und Startseiten aller Websites."
+msgid "Checks video listings and up to five thumbnails per website without starting playback."
+msgstr "Prüft pro Website die Videoliste und bis zu fünf Vorschaubilder, ohne Videos zu starten."
 
 msgctxt "#30039"
 msgid "AdultHideout is not installed."
@@ -134,8 +134,8 @@ msgid "Detailed check"
 msgstr "Detailprüfung"
 
 msgctxt "#30044"
-msgid "Runs a fast screen first, then inspects useful folders only for suspicious websites."
-msgstr "Prüft Websites, Auflistungen, Vorschaubilder und testet für jede Seite die Stream-Auflösung und Erreichbarkeit des Video-Streams."
+msgid "Checks listings, up to nine thumbnails, a sample stream and supported Core searches without starting playback."
+msgstr "Prüft Videolisten, bis zu neun Vorschaubilder, einen Beispielstream und unterstützte Core-Suchen, ohne die Wiedergabe zu starten."
 
 msgctxt "#30045"
 msgid "Needs repair"
@@ -166,9 +166,17 @@ msgid "Details"
 msgstr "Details"
 
 msgctxt "#30052"
-msgid "failed while many websites were tested, passed on its own"
-msgstr "schlug beim gleichzeitigen Test vieler Websites fehl, läuft einzeln"
+msgid "failed on the first attempt, recovered on retest"
+msgstr "beim ersten Versuch fehlgeschlagen, beim Nachtest erreichbar"
 
 msgctxt "#30053"
 msgid "Retesting failed websites"
 msgstr "Fehlgeschlagene Websites werden erneut geprüft"
+
+msgctxt "#30054"
+msgid "Incomplete check"
+msgstr "Prüfung unvollständig"
+
+msgctxt "#30055"
+msgid "Unavailable"
+msgstr "Nicht erreichbar"

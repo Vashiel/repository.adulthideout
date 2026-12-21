@@ -34,8 +34,8 @@ msgid "Export latest report"
 msgstr "Export latest report"
 
 msgctxt "#30007"
-msgid "Quick listing check all websites"
-msgstr "Express check (Servers & reachability only)"
+msgid "Express check (listings & thumbnails)"
+msgstr "Express check (listings & thumbnails)"
 
 msgctxt "#30020"
 msgid "Total"
@@ -110,8 +110,8 @@ msgid "This test visibly plays and seeks one video per website and may take seve
 msgstr "This test visibly plays and seeks one video per website and may take several hours."
 
 msgctxt "#30038"
-msgid "This test checks every website listing and first thumbnail and may take some time."
-msgstr "This express check quickly tests server reachability and homepages of all websites."
+msgid "Checks video listings and up to five thumbnails per website without starting playback."
+msgstr "Checks video listings and up to five thumbnails per website without starting playback."
 
 msgctxt "#30039"
 msgid "AdultHideout is not installed."
@@ -134,8 +134,8 @@ msgid "Detailed check"
 msgstr "Detailed check"
 
 msgctxt "#30044"
-msgid "Runs a fast screen first, then inspects useful folders only for suspicious websites."
-msgstr "Tests websites, listings, thumbnails, and verifies stream resolution and stream reachability for each website."
+msgid "Checks listings, up to nine thumbnails, a sample stream and supported Core searches without starting playback."
+msgstr "Checks listings, up to nine thumbnails, a sample stream and supported Core searches without starting playback."
 
 msgctxt "#30045"
 msgid "Needs repair"
@@ -166,9 +166,17 @@ msgid "Details"
 msgstr "Details"
 
 msgctxt "#30052"
-msgid "failed while many websites were tested, passed on its own"
-msgstr "failed while many websites were tested, passed on its own"
+msgid "failed on the first attempt, recovered on retest"
+msgstr "failed on the first attempt, recovered on retest"
 
 msgctxt "#30053"
 msgid "Retesting failed websites"
 msgstr "Retesting failed websites"
+
+msgctxt "#30054"
+msgid "Incomplete check"
+msgstr "Incomplete check"
+
+msgctxt "#30055"
+msgid "Unavailable"
+msgstr "Unavailable"

@@ -150,7 +150,7 @@ RESOLVERS = [
         "key": "lulustream",
         "setting": "resolver_enable_lulustream",
         "module": "lulustream_resolver",
-        "hosts": ("lulu", "lulustream", "luluvdo", "lplaygo.com", "lplaygo", "xxvideoss.net"),
+        "hosts": ("lulu", "lulustream", "luluvdo", "lplaygo.com", "lplaygo", "luplaylu.com", "luplaylu", "xxvideoss.net"),
     },
     {
         "key": "vtube",

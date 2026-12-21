@@ -148,13 +148,10 @@ class Rapelust(BaseWebsite):
         
         video_url = None
         
-        data_item_match = re.search(r'data-item=["\']([^"\']+)["\']', html_content)
-        if not data_item_match:
-            data_item_match = re.search(r'data-item="([^"]*(?:&quot;|&#34;)[^"]*)"', html_content)
-        
+        data_item_match = re.search(r'data-item=(["\'])(.*?)\1', html_content, re.S)
         if data_item_match:
             try:
-                raw_data = data_item_match.group(1)
+                raw_data = data_item_match.group(2)
                 decoded_data = html_module.unescape(raw_data)
                 data = json.loads(decoded_data)
                 if 'sources' in data and len(data['sources']) > 0:

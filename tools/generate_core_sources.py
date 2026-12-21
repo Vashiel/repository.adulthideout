@@ -179,7 +179,7 @@ OVERRIDES = {
     "rapelust": {"base_url": "https://rapelust.com/", "search_url": "https://rapelust.com/?s={}"},
     "tokyomotion": {"base_url": "https://www.tokyomotion.net/", "search_url": "https://www.tokyomotion.net/search?search_query={}&search_type=videos"},
     "xfreehd": {"base_url": "https://www.xfreehd.com/", "search_url": "https://www.xfreehd.com/search?search_query={}&search_type=videos"},
-    "tube8": {"base_url": "https://www.tube8.com/", "search_url": "https://www.tube8.com/searches.html?q={}"},
+    "tube8": {"base_url": "https://www.tube8.com/", "search_url": "https://www.tube8.com/searches.html/?q={}"},
     "sexu": {"base_url": "https://sexu.com/", "search_url": "https://sexu.com/search", "post_data": "query={}"},
     # The module searches tag pages, not the search page.
     "myporntape": {"base_url": "https://myporntape.com/", "search_url": "https://myporntape.com/tags/{}/"},

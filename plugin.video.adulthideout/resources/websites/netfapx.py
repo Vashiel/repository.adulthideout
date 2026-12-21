@@ -77,8 +77,9 @@ class NetFapX(BaseWebsite):
     def _extract_videos(self, content):
         videos = []
         seen = set()
-        for block in re.findall(r'<article\b[^>]*class=["\'][^"\']*\bpinbox\b[^"\']*["\'][^>]*>([\s\S]*?)</article>', content or "", re.I):
-            link = re.search(r'<h3\b[^>]*class=["\'][^"\']*\btitle-2\b[^"\']*["\'][^>]*>\s*<a\b[^>]*href=["\']([^"\']+)["\'][^>]*title=["\']([^"\']+)', block, re.I)
+        # The site minifies its HTML; attribute values may be unquoted (class=pinbox, href=https://...).
+        for block in re.findall(r'<article\b[^>]*class=(?:["\'][^"\']*\bpinbox\b[^"\']*["\']|pinbox\b)[^>]*>([\s\S]*?)</article>', content or "", re.I):
+            link = re.search(r'<h3\b[^>]*class=["\']?[^"\'>]*\btitle-2\b[^>]*>\s*<a\b[^>]*href=["\']?([^"\'\s>]+)["\']?[^>]*title=["\']([^"\']+)', block, re.I)
             if not link:
                 continue
             video_url = self._absolute(link.group(1))
@@ -86,9 +87,9 @@ class NetFapX(BaseWebsite):
                 continue
             seen.add(video_url)
             title = self._clean(link.group(2))
-            image = re.search(r'<img\b[^>]*(?:data-src|src)=["\']([^"\']+)["\'][^>]*>', block, re.I)
+            image = re.search(r'<img\b[^>]*\b(?:data-src|src)=["\']?([^"\'\s>]+)', block, re.I)
             thumb = self._absolute(image.group(1)) if image else self.icon
-            duration_match = re.search(r'title=["\']Duration["\'][^>]*>\s*([^<]+)', block, re.I)
+            duration_match = re.search(r'title=["\']?Duration\b["\']?[^>]*>\s*([^<]+)', block, re.I)
             duration = self._clean(duration_match.group(1)) if duration_match else ""
             info = {"title": title, "plot": title}
             seconds = self.convert_duration(duration)
@@ -108,7 +109,7 @@ class NetFapX(BaseWebsite):
         videos = self._extract_videos(content)
         for label, video_url, thumb, info in videos:
             self.add_link(label, video_url, 4, thumb, self.fanart, info_labels=info)
-        if videos and (re.search(r'rel=["\']next["\']', content, re.I) or re.search(r'class=["\']next["\']', content, re.I)):
+        if videos and re.search(r'\b(?:rel|class)=["\']?next\b', content, re.I):
             self.add_dir("Next Page", url, 2, self.icons.get("default", self.icon), page=page + 1)
         if not videos:
             self.notify_error("No NetFapX videos found")

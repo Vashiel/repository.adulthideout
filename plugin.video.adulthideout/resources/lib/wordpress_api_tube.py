@@ -206,7 +206,8 @@ class WordPressApiTube(BaseWebsite):
             })
         next_page = page + 1
         has_next = bool(re.search(
-            r'href=["\'][^"\']*/page/{}/'.format(next_page),
+            # watchpornx links /page/2 without the trailing slash.
+            r'href=["\'][^"\']*/page/{}(?:/|["\'?#])'.format(next_page),
             page_html or "", re.IGNORECASE,
         ))
         return items, has_next

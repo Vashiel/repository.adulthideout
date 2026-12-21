@@ -8,6 +8,10 @@ from resources.lib.wordpress_api_tube import WordPressApiTube
 
 
 class LatestPornVideo(WordPressApiTube):
+    # Many posts have no featured media; their artwork is matched from the HTML page with the
+    # same number, which shows 16 posts. With the default 24, posts 17-24 had no image.
+    POSTS_PER_PAGE = 16
+
     def __init__(self, addon_handle, addon=None):
         super().__init__(
             "latestpornvideo",

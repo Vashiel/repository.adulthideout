@@ -243,14 +243,15 @@ class Allowflash(BaseWebsite):
             thumb_match = re.search(r'\s(?:src|data-src)=["\']([^"\']+)["\']', img_tag, re.IGNORECASE)
             title_match = re.search(r'\s(?:alt|title)=["\']([^"\']+)["\']', img_tag, re.IGNORECASE)
             if not title_match:
-                title_match = re.search(r"<h2\b[^>]*>[\s\S]*?<a\b[^>]*>([\s\S]*?)</a>", block, re.IGNORECASE)
+                # v5 cards (12/2026): empty alt, title as plain text in <h2>; older cards wrap it in <a>.
+                title_match = re.search(r"<h2\b[^>]*>([\s\S]*?)</h2>", block, re.IGNORECASE)
 
             title = self._clean(title_match.group(1) if title_match else "")
             if not title:
                 continue
 
             thumb = self._absolute(thumb_match.group(1)) if thumb_match else self.icon
-            duration_match = re.search(r">\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*</div>", block)
+            duration_match = re.search(r">\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*</(?:div|span)>", block)
             duration = duration_match.group(1) if duration_match else ""
             duration_seconds = self.convert_duration(duration)
             label = "{} [COLOR lime]({})[/COLOR]".format(title, duration) if duration else title

@@ -236,7 +236,7 @@ class BalbumsWebsite(BaseWebsite):
 
         self.logger.info("[Balbums] Found %s albums", count)
 
-    VIDEO_EXTENSIONS = ('.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.flv', '.ts', '.m3u8')
+    VIDEO_EXTENSIONS = ('.mp4', '.m4v', '.mkv', '.webm', '.mov', '.avi', '.wmv', '.flv', '.ts', '.m3u8', '.mpeg', '.mpg')
     NON_VIDEO_EXTENSIONS = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.zip', '.rar', '.7z', '.tar', '.gz', '.pdf', '.txt')
 
     def _is_video_url(self, url):

@@ -648,16 +648,16 @@
  },
  "netfapx": {
   "profile": {
-   "item": "<article\\b[^>]*class=[\"'][^\"']*\\bpinbox\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>",
+   "item": "<article\\b[^>]*class=(?:[\"'][^\"']*\\bpinbox\\b[^\"']*[\"']|pinbox\\b)[^>]*>([\\s\\S]*?)</article>",
    "fields": {
     "url": [
-     "<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"']([^\"']+)[\"']"
+     "<h3\\b[^>]*class=[\"']?[^\"'>]*\\btitle-2\\b[^>]*>\\s*<a\\b[^>]*href=[\"']?([^\"'\\s>]+)"
     ],
     "title": [
-     "<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+     "<h3\\b[^>]*class=[\"']?[^\"'>]*\\btitle-2\\b[^>]*>\\s*<a\\b[^>]*href=[\"']?[^\"'\\s>]+[\"']?[^>]*title=[\"']([^\"']+)"
     ],
     "thumb": [
-     "<img\\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']"
+     "<img\\b[^>]*\\b(?:data-src|src)=[\"']?([^\"'\\s>]+)"
     ]
    }
   }
@@ -1023,7 +1023,7 @@
  },
  "tube8": {
   "profile": {
-   "item": "(<article class=\"video-box[^\"]*.*?</article>)",
+   "item": "(<article\\b[^>]*\\bclass=\"video-box[^\"]*.*?</article>)",
    "fields": {
     "url": [
      "<a href=\"([^\"]+)\"[^>]*class=\"[^\"]*(?:tm_video_link|video-title-text)[^\"]*\""

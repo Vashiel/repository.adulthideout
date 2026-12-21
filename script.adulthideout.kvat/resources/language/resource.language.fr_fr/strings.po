@@ -34,8 +34,8 @@ msgid "Export latest report"
 msgstr "Exporter le dernier rapport"
 
 msgctxt "#30007"
-msgid "Quick listing check all websites"
-msgstr "Vérification rapide des listes de tous les sites"
+msgid "Express check (listings & thumbnails)"
+msgstr "Test rapide (listes et vignettes)"
 
 msgctxt "#30020"
 msgid "Total"
@@ -110,8 +110,8 @@ msgid "This test visibly plays and seeks one video per website and may take seve
 msgstr "Ce test lit et parcourt visiblement une vidéo par site et peut durer plusieurs heures."
 
 msgctxt "#30038"
-msgid "This test checks every website listing and first thumbnail and may take some time."
-msgstr "Ce test vérifie la liste et la première miniature de chaque site et peut prendre du temps."
+msgid "Checks video listings and up to five thumbnails per website without starting playback."
+msgstr "Vérifie la liste de vidéos et jusqu'à cinq vignettes par site sans lancer la lecture."
 
 msgctxt "#30039"
 msgid "AdultHideout is not installed."
@@ -134,8 +134,8 @@ msgid "Detailed check"
 msgstr "Vérification détaillée"
 
 msgctxt "#30044"
-msgid "Runs a fast screen first, then inspects useful folders only for suspicious websites."
-msgstr "Effectue d'abord une analyse rapide, puis inspecte les dossiers utiles uniquement pour les sites suspects."
+msgid "Checks listings, up to nine thumbnails, a sample stream and supported Core searches without starting playback."
+msgstr "Vérifie les listes, jusqu'à neuf vignettes, un flux vidéo et les recherches prises en charge par le Core sans lancer la lecture."
 
 msgctxt "#30045"
 msgid "Needs repair"
@@ -166,9 +166,17 @@ msgid "Details"
 msgstr "Détails"
 
 msgctxt "#30052"
-msgid "failed while many websites were tested, passed on its own"
-msgstr "échec pendant le test simultané de nombreux sites, fonctionne seul"
+msgid "failed on the first attempt, recovered on retest"
+msgstr "échec au premier essai, site joignable au second"
 
 msgctxt "#30053"
 msgid "Retesting failed websites"
 msgstr "Nouveau test des sites en échec"
+
+msgctxt "#30054"
+msgid "Incomplete check"
+msgstr "Vérification incomplète"
+
+msgctxt "#30055"
+msgid "Unavailable"
+msgstr "Indisponible"

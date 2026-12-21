@@ -129,18 +129,35 @@ def resolve(url, referer=None, headers=None):
                 logger.warning("[voesx_resolver] Error parsing 'sources' object: %s", e)
 
         logger.info("[voesx_resolver] Trying older decoding method...")
+        json_data = None
+        script_candidates = []
         r_old = re.search(r'json">\["([^"]+)"]</script>\s*<script\s*src="([^"]+)', html)
         if r_old:
             logger.info("[voesx_resolver] Old JSON/script pattern found.")
             json_data = r_old.group(1)
-            script_url_path = r_old.group(2)
-            script_url = urljoin(redirect_url, script_url_path)
-
-            script_headers = base_headers.copy()
-            script_headers["Referer"] = redirect_url
-            html2 = scraper.get(script_url, headers=script_headers).text
-
-            repl_match = re.search(r"(\[(?:'\\?\W{1,2}'[,\]]){1,15})", html2)
+            script_candidates.append(r_old.group(2))
+        else:
+            r_json = re.search(r'type=["\']application/json["\'][^>]*>\s*\[\s*"([^"]+)"\s*\]\s*</script>', html, re.IGNORECASE)
+            if r_json:
+                json_data = r_json.group(1)
+                for src in re.findall(r'<script[^>]+src=["\']([^"\']*loader[^"\']*\.js(?:\?[^"\']*)?)["\']', html, re.IGNORECASE):
+                    if src not in script_candidates:
+                        script_candidates.append(src)
+                if not script_candidates:
+                    for src in re.findall(r'<script[^>]+src=["\'](/[^"\']+\.js(?:\?[^"\']*)?)["\']', html, re.IGNORECASE):
+                        if src not in script_candidates:
+                            script_candidates.append(src)
+        if json_data and script_candidates:
+            repl_match = None
+            script_url = ""
+            for script_url_path in script_candidates:
+                script_url = urljoin(redirect_url, script_url_path)
+                script_headers = base_headers.copy()
+                script_headers["Referer"] = redirect_url
+                html2 = scraper.get(script_url, headers=script_headers).text
+                repl_match = re.search(r"(\[(?:'\\?\W{1,2}'[,\]]){1,15})", html2)
+                if repl_match:
+                    break
             if repl_match:
                 logger.info("[voesx_resolver] Decryption LUT found.")
                 luts = repl_match.group(1)

@@ -1206,16 +1206,16 @@
 "profile": {
 "fields": {
 "thumb": [
-"<img\\b[^>]*(?:data-src|src)=[\"']([^\"']+)[\"']"
+"<img\\b[^>]*\\b(?:data-src|src)=[\"']?([^\"'\\s>]+)"
 ],
 "title": [
-"<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"'][^\"']+[\"'][^>]*title=[\"']([^\"']+)"
+"<h3\\b[^>]*class=[\"']?[^\"'>]*\\btitle-2\\b[^>]*>\\s*<a\\b[^>]*href=[\"']?[^\"'\\s>]+[\"']?[^>]*title=[\"']([^\"']+)"
 ],
 "url": [
-"<h3\\b[^>]*class=[\"'][^\"']*\\btitle-2\\b[^\"']*[\"'][^>]*>\\s*<a\\b[^>]*href=[\"']([^\"']+)[\"']"
+"<h3\\b[^>]*class=[\"']?[^\"'>]*\\btitle-2\\b[^>]*>\\s*<a\\b[^>]*href=[\"']?([^\"'\\s>]+)"
 ]
 },
-"item": "<article\\b[^>]*class=[\"'][^\"']*\\bpinbox\\b[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>"
+"item": "<article\\b[^>]*class=(?:[\"'][^\"']*\\bpinbox\\b[^\"']*[\"']|pinbox\\b)[^>]*>([\\s\\S]*?)</article>"
 },
 "search_url": "https://netfapx.com/?s={}"
 },
@@ -1994,9 +1994,9 @@
 "<a href=\"([^\"]+)\"[^>]*class=\"[^\"]*(?:tm_video_link|video-title-text)[^\"]*\""
 ]
 },
-"item": "(<article class=\"video-box[^\"]*.*?</article>)"
+"item": "(<article\\b[^>]*\\bclass=\"video-box[^\"]*.*?</article>)"
 },
-"search_url": "https://www.tube8.com/searches.html?q={}"
+"search_url": "https://www.tube8.com/searches.html/?q={}"
 },
 {
 "base_url": "https://www.tubeorigin.com/",

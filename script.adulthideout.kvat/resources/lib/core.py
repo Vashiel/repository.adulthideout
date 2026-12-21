@@ -8,6 +8,7 @@ import os
 import platform
 import re
 import socket
+import ssl
 import sys
 import threading
 import time
@@ -89,36 +90,43 @@ SECRET_RE = re.compile(
 )
 
 
-def install_dns_retry(retries=7, delay=0.3):
-    if os.name != "nt" or getattr(socket, "_ah_diagnostics_retry", False):
-        return
-    original_getaddrinfo = socket.getaddrinfo
-    cache = {}
+_SITE_BUDGET = threading.local()
 
+
+def _bounded_dns(lookup):
     def getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+        args = (host, port, family, type, proto, flags)
+        stop = getattr(_SITE_BUDGET, "stop", None)
+        if stop is None:
+            return lookup(*args)
+        _check_budget()
         key = (str(host or "").lower(), port, family, type, proto, flags)
-        last_error = None
-        for attempt in range(retries):
-            try:
-                result = original_getaddrinfo(host, port, family, type, proto, flags)
-                if result:
-                    cache[key] = result
-                return result
-            except socket.gaierror as exc:
-                last_error = exc
-                if getattr(exc, "errno", None) not in (11001, 11002):
-                    raise
-                if attempt < retries - 1:
-                    time.sleep(delay * (attempt + 1))
-        if key in cache:
+        # Reuse only successful lookups within this one site's image sample.
+        cache = getattr(_SITE_BUDGET, "image_dns", None)
+        if cache is not None and key in cache:
             return cache[key]
-        raise last_error
+        start = time.monotonic()
+        try:
+            result = lookup(*args)
+        except socket.gaierror as exc:
+            if exc.errno not in (11001, 11002):
+                raise
+            # The socket timeout does not include DNS. Never repeat a slow OS lookup.
+            now = time.monotonic()
+            deadline = min(_SITE_BUDGET.deadline, getattr(_SITE_BUDGET, "image_deadline", float("inf")))
+            if now - start >= 0.5 or now + 0.15 >= deadline or stop.wait(0.15):
+                raise
+            result = lookup(*args)
+        if cache is not None and result:
+            cache[key] = result
+        return result
 
-    socket.getaddrinfo = getaddrinfo
+    return getaddrinfo
+
+
+if os.name == "nt" and not getattr(socket, "_ah_diagnostics_retry", False):
+    socket.getaddrinfo = _bounded_dns(socket.getaddrinfo)
     socket._ah_diagnostics_retry = True
-
-
-install_dns_retry()
 
 
 def now_iso():
@@ -232,7 +240,9 @@ def _install_routing():
     with _HOOK_LOCK:
         if xbmcplugin.__dict__.get("_kvat_routed"):
             return
-        targets = [(xbmcplugin, name, name) for name in ("addDirectoryItem", "endOfDirectory", "setResolvedUrl")]
+        targets = [(xbmcplugin, name, name) for name in
+                   ("addDirectoryItem", "endOfDirectory", "setResolvedUrl", "setContent")
+                   if hasattr(xbmcplugin, name)]
         try:
             from resources.lib import proxy_utils
             targets.append((proxy_utils.PlaybackGuard, "join", "PlaybackGuardJoin"))
@@ -286,6 +296,12 @@ def list_module_directory(url):
 
     items = []
 
+    successful = True
+
+    def finish(handle=None, succeeded=True, *args, **kwargs):
+        nonlocal successful
+        successful = successful and bool(succeeded)
+
     def capture(handle=None, url="", listitem=None, isFolder=False, *args, **kwargs):
         item_query = urllib.parse.urlsplit(str(url)).query
         values = dict(urllib.parse.parse_qsl(item_query))
@@ -299,19 +315,32 @@ def list_module_directory(url):
             "file": "plugin://{}/?{}".format(TARGET_ADDON_ID, item_query) if item_query else str(url),
             "filetype": "directory" if isFolder else "file",
             "label": label or values.get("name", ""),
-            "thumbnail": thumb,
+            "thumbnail": thumb or values.get("thumbnail", ""),
         })
         return True
 
-    with thread_hooks(addDirectoryItem=capture, endOfDirectory=lambda *args, **kwargs: None):
-        if params.get("page") and "page" in inspect.signature(handler).parameters:
-            handler(target, page=int(params["page"]))
+    with thread_hooks(addDirectoryItem=capture, endOfDirectory=finish, setContent=lambda *a, **k: None):
+        if (params.get("page") or params.get("mode") == "2") and "page" in inspect.signature(handler).parameters:
+            handler(target, page=int(params.get("page") or 1))
         else:
             handler(target)
-    return items
+    return items if successful else []
+
+
+class _SiteExpired(TimeoutError):
+    pass
+
+
+def _check_budget():
+    # A running Kodi RPC cannot be interrupted. Do not start another request
+    # when the worker has already reported this site as timed out.
+    deadline = getattr(_SITE_BUDGET, "deadline", None)
+    if deadline is not None and (time.monotonic() >= deadline or _SITE_BUDGET.stop.is_set()):
+        raise _SiteExpired("website test exceeded {} seconds".format(SITE_TIMEOUT))
 
 
 def get_directory(url):
+    _check_budget()
     # Kodi must launch the add-on normally so its routing and initialization run.
     # Tactile has no Files.GetDirectory support.
     if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower():
@@ -321,15 +350,10 @@ def get_directory(url):
     params = {
         "directory": url,
         "media": "video",
-        "properties": ["title", "thumbnail", "fanart", "duration"],
+        "properties": ["thumbnail"],
     }
     result = execute_jsonrpc("Files.GetDirectory", params)
-    files = result.get("files") or []
-    if not files:
-        time.sleep(0.5)
-        result = execute_jsonrpc("Files.GetDirectory", params)
-        files = result.get("files") or []
-    return files
+    return result.get("files") or []
 
 
 def is_video_item(item):
@@ -390,6 +414,20 @@ def unwrap_image_url(url):
     return value
 
 
+# Kodi's curl offers ALPN; Python's default context does not, and Jetpack's image CDN
+# (i0-i3.wp.com) answers a handshake without it with 404 (watchpornx artwork, 12/2026).
+_THUMB_TLS = ssl.create_default_context()
+_THUMB_TLS.set_alpn_protocols(["http/1.1"])
+
+
+def _kodi_user_agent():
+    try:
+        agent = xbmc.getUserAgent()
+    except Exception:
+        agent = ""
+    return agent or "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+
 def probe_thumbnail(url, timeout=3.0):
     if not url:
         return {"status": "missing"}
@@ -402,6 +440,9 @@ def probe_thumbnail(url, timeout=3.0):
         if request_source.startswith(("http://", "https://")):
             parsed = urllib.parse.urlsplit(request_source)
             headers = {
+                # Kodi loads artwork with its own User-Agent; some hosts (fastpic) answer
+                # Python's default "Python-urllib" with an HTML 404 although Kodi gets the image.
+                "User-Agent": _kodi_user_agent(),
                 "Referer": "{}://{}/".format(parsed.scheme, parsed.netloc),
                 "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
                 "Accept-Encoding": "identity",
@@ -414,7 +455,7 @@ def probe_thumbnail(url, timeout=3.0):
                 bypass = contextlib.nullcontext
             with bypass():
                 request = urllib.request.Request(request_source, headers=headers)
-                with urllib.request.urlopen(request, timeout=timeout) as response:
+                with urllib.request.urlopen(request, timeout=timeout, context=_THUMB_TLS) as response:
                     data = response.read(THUMB_READ_LIMIT)
                     complete = getattr(response, "status", 200) != 206
         else:
@@ -443,7 +484,16 @@ def probe_thumbnail(url, timeout=3.0):
             result["fingerprint"] = hashlib.sha256(data).hexdigest()
         return result
     except Exception as exc:
-        return {"status": "failed", "error": sanitize_text(exc)}
+        cause = getattr(exc, "reason", exc)
+        if isinstance(cause, socket.gaierror):
+            problem = "dns"
+        elif isinstance(cause, (TimeoutError, socket.timeout)):
+            problem = "timeout"
+        elif isinstance(exc, urllib.error.HTTPError):
+            problem = "http_{}".format(exc.code)
+        else:
+            problem = "transport"
+        return {"status": "failed", "error": sanitize_text(exc), "problem": problem}
     finally:
         if handle is not None:
             try:
@@ -452,18 +502,25 @@ def probe_thumbnail(url, timeout=3.0):
                 pass
 
 
-def inspect_listing(site, verify_thumbnail=True, deep=False, icon=""):
-    started = time.time()
-    root_items = get_directory(website_url(site))
-    inspected_items = list(root_items)
-    videos = [item for item in inspected_items if is_video_item(item)]
+def inspect_listing(site, verify_thumbnail=True, deep=False, icon="", quick=False, in_worker=False):
+    started = time.monotonic()
+    url = website_url(site)
+    if in_worker:
+        root_items = list_module_directory(url) or []
+        route = "worker"
+    else:
+        root_items = get_directory(url)
+        route = "module" if "tactile" in xbmc.getInfoLabel("System.BuildVersion").lower() else "kodi"
+    _check_budget()
+    videos = [item for item in root_items if is_video_item(item)]
     followed_folders = 0
     folder_errors = []
+    more_folders = False
 
     if not videos and deep:
         queue = [(folder, 1) for folder in useful_child_folders(root_items)]
         visited = set()
-        while queue and followed_folders < 8 and not videos:
+        while queue and followed_folders < (2 if quick else 8) and not videos:
             folder, depth = queue.pop(0)
             folder_url = str(folder.get("file") or "")
             if not folder_url or folder_url in visited:
@@ -471,25 +528,46 @@ def inspect_listing(site, verify_thumbnail=True, deep=False, icon=""):
             visited.add(folder_url)
             followed_folders += 1
             try:
-                child_items = get_directory(folder_url)
+                _check_budget()
+                if in_worker:
+                    # Never start a native plugin interpreter during screening. Unknown
+                    # folder actions and different add-ons belong in the Kodi pass.
+                    child = urllib.parse.urlsplit(folder_url)
+                    params = dict(urllib.parse.parse_qsl(child.query))
+                    if (child.scheme != "plugin" or child.netloc != TARGET_ADDON_ID
+                            or params.get("website", "").replace("-", "_") != site
+                            or params.get("mode") not in ("2", "8")):
+                        break
+                    child_items = list_module_directory(folder_url)
+                    if child_items is None:
+                        break
+                else:
+                    child_items = get_directory(folder_url)
+            except _SiteExpired:
+                raise
             except Exception as exc:
                 log("{} child listing failed: {}".format(site, sanitize_text(exc)), xbmc.LOGWARNING)
                 folder_errors.append(sanitize_text(exc))
                 continue
-            inspected_items.extend(child_items)
             videos.extend(item for item in child_items if is_video_item(item))
             if not videos and depth < 2:
                 queue.extend((child, depth + 1) for child in useful_child_folders(child_items))
+        more_folders = any(item.get("file") not in visited for item, _ in queue)
 
+    _check_budget()
     folders = [item for item in root_items if is_folder_item(item)]
     thumbs = [thumbnail_from_item(item) for item in videos]
-    thumbnail = check_thumbnails(thumbs, icon=icon, verify=verify_thumbnail)
+    listed = time.monotonic()
+    thumbnail = check_thumbnails(thumbs, icon=icon, verify=verify_thumbnail, quick=quick)
 
     status = "PASS"
     messages = []
     if not root_items:
         status = "FAILED"
         messages.append("website returned no directory items")
+    elif not videos and quick and more_folders:
+        status = "WARNING"
+        messages.append("no videos in sampled folders; detailed check needed")
     elif not videos:
         status = "FAILED" if deep else "WARNING"
         messages.append(
@@ -503,7 +581,9 @@ def inspect_listing(site, verify_thumbnail=True, deep=False, icon=""):
 
     return {
         "status": status,
-        "elapsed_seconds": round(time.time() - started, 2),
+        "route": route,
+        "directory_seconds": round(listed - started, 2),
+        "elapsed_seconds": round(time.monotonic() - started, 2),
         "items": len(root_items),
         "folders": len(folders),
         "videos": len(videos),
@@ -512,7 +592,6 @@ def inspect_listing(site, verify_thumbnail=True, deep=False, icon=""):
         "thumbnail": thumbnail,
         "messages": messages,
         "playback_urls": [str(item.get("file") or "") for item in videos],
-        "video_thumbs": thumbs,
         "buttons": [
             (clean_label(item.get("label")), query.get("mode", ""), query.get("url", ""))
             for item in root_items if is_folder_item(item)
@@ -655,6 +734,29 @@ CORE_API_URL = "http://127.0.0.1:8191"
 _BASE_URL_CACHE = {}
 
 
+def core_health():
+    """Report the running engine, not the version printed on the service add-on."""
+    endpoint = urllib.parse.urlsplit(CORE_API_URL)
+    conn = http.client.HTTPConnection(endpoint.hostname, endpoint.port, timeout=1.5)
+    try:
+        conn.request("GET", "/health")
+        with conn.getresponse() as response:
+            if response.status != 200:
+                return {"status": "unavailable"}
+            data = json.loads(response.read(4096))
+        if isinstance(data, dict) and data.get("msg") == "AdultHideout Core is ready":
+            version = str(data.get("version") or "")
+            if re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:[-+][\w.-]+)?", version):
+                return {"status": "ready", "version": version}
+        return {"status": "invalid"}
+    except (OSError, http.client.HTTPException):
+        return {"status": "unavailable"}
+    except ValueError:
+        return {"status": "invalid"}
+    finally:
+        conn.close()
+
+
 _BASE_URL_PATTERNS = [
     re.compile(r'base_url\s*=\s*["\'](https?://[^"\']+)["\']', re.IGNORECASE),
     re.compile(r'["\']base_url["\']\s*:\s*["\'](https?://[^"\']+)["\']', re.IGNORECASE),
@@ -763,7 +865,7 @@ def core_diagnostic_result(site, data, mode):
         },
         "dns_ok": data.get("dns_ok", True),
         "tls_ok": data.get("tls_ok", True),
-        "http_status": data.get("http_status", 200),
+        "http_status": data.get("http_status"),
         "challenge_detected": data.get("challenge_detected", False),
         "challenge_solved": data.get("challenge_solved", False),
         "core_page": {key: data.get(key) for key in ("final_url", "html_lang", "content_language")},
@@ -811,60 +913,143 @@ def run_core_batch(sites, mode="quick", concurrency=20, timeout_ms=10000):
 # 32 parallel tests overloaded a phone, so fast sites timed out. On an 8-core PC 32 took as
 # long as 16: every site got twice as slow, so the count is not the limit.
 PARALLEL_SITES = 16
+EXPRESS_WORKERS = 8
+CONFIRM_WORKERS = 2
 SITE_TIMEOUT = 90
 
 
-def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None, workers=None):
+def run_parallel(sites, mode, progress_callback=None, cancelled_callback=None, collected=None, workers=None,
+                 core_ready=True, screening_callback=None):
     """Tests sites in threads; a site still running after SITE_TIMEOUT is reported as TIMEOUT.
 
     Returns (results in the order of `sites`, cancelled). Quick checks use the actual module
     listings, as the Core does not see the artwork supplied to Kodi. `collected`, if given,
     receives each result as soon as it is in, for progress files.
     """
-    import concurrent.futures
-
+    sites = list(dict.fromkeys(sites))
+    # A Kodi plugin invocation creates a separate Python interpreter for each directory.
+    # Only the multi-site Express screen shares imports across installed site modules.
+    fast = (mode == "quick" and len(sites) > 1 and core_ready
+            and "tactile" not in xbmc.getInfoLabel("System.BuildVersion").lower()
+            and _core_transport() is not None)
+    if fast:
+        _install_routing()
     results = {}
+    verify = {}
 
     def keep(site, result):
+        if site in verify:
+            result.update(verify[site])
         results[site] = result
         if collected is not None:
             collected.append(result)
 
+    def screen(site, result):
+        if result["status"] in ("PASS", "IGNORED", "TIMEOUT"):
+            keep(site, result)
+        else:
+            listing = result.get("listing") or {}
+            thumb = listing.get("thumbnail") or {}
+            reason = "listing"
+            if listing.get("videos"):
+                reason = "artwork" if thumb.get("placeholders") else thumb.get("problem", "image_probe")
+            verify[site] = {
+                "screening_status": result["status"],
+                "screening_seconds": result.get("elapsed_seconds", 0),
+                "screening_reason": reason,
+            }
+
+    def progress(current):
+        if progress_callback:
+            progress_callback(len(results), current)
+
+    def screening_progress(current):
+        if screening_callback:
+            screening_callback(len(results) + len(verify), current)
+        else:
+            progress(current)
+
+    limit = min(workers or PARALLEL_SITES, PARALLEL_SITES) if mode != "full" else 1
+    if fast:
+        # Don't start plugin interpreters while the worker is importing and running
+        # site modules. Native directory calls can hold Kodi locks until shutdown.
+        cancelled = _run_pool(sites, mode, core_ready, True, min(limit, EXPRESS_WORKERS),
+                              screen, screening_progress, cancelled_callback)
+        sites_to_check = [site for site in sites if site in verify]
+        # Give slow sites a head start, without changing the report's order.
+        sites_to_check.sort(key=lambda s: verify[s]["screening_seconds"], reverse=True)
+        limit = min(limit, CONFIRM_WORKERS)
+    else:
+        cancelled = False
+        sites_to_check = sites
+    if sites_to_check and not cancelled:
+        cancelled = _run_pool(sites_to_check, mode, core_ready, False, limit,
+                              keep, progress, cancelled_callback)
+    return [results[site] for site in sites if site in results], cancelled
+
+
+def _run_pool(sites, mode, core_ready, fast, limit, keep, progress, cancelled_callback):
+    import concurrent.futures
+
     started = {}
+    stop = threading.Event()
 
     def test(site):
-        started[site] = time.time()
+        started[site] = time.monotonic()
+        _SITE_BUDGET.deadline = started[site] + SITE_TIMEOUT
+        _SITE_BUDGET.stop = stop
         try:
-            return run_site_test(site, mode=mode)
+            _check_budget()
+            return run_site_test(site, mode=mode, core_ready=core_ready, fast=fast)
+        except _SiteExpired as exc:
+            return {"site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
+                    "error": str(exc)}
         except Exception as exc:
             return {"site": site, "label": website_label(site), "status": "FAILED", "mode": mode,
                     "error": sanitize_text(exc)}
+        finally:
+            del _SITE_BUDGET.deadline, _SITE_BUDGET.stop
 
-    pool = concurrent.futures.ThreadPoolExecutor(max_workers=workers or PARALLEL_SITES)
-    futures = {pool.submit(test, site): site for site in sites if site not in results}
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=limit)
+    futures = {}
+    expired = set()
     cancelled = False
-    pending = set(futures)
     monitor = xbmc.Monitor()
-    while pending:
-        done, pending = concurrent.futures.wait(pending, timeout=1.0)
-        for future in done:
-            keep(futures[future], future.result())
-        now = time.time()
-        for future in list(pending):
-            site = futures[future]
-            if site in started and now - started[site] > SITE_TIMEOUT:
-                pending.discard(future)
-                keep(site, {"site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
-                            "error": "website test exceeded {} seconds".format(SITE_TIMEOUT)})
-        if progress_callback:
-            progress_callback(len(results), next((futures[f] for f in pending), ""))
-        if (cancelled_callback and cancelled_callback()) or monitor.abortRequested():
-            cancelled = True
-            for future in pending:
-                future.cancel()
-            break
-    pool.shutdown(wait=False)  # hung sites keep their thread; the report does not wait for them
-    return [results[site] for site in sites if site in results], cancelled
+    next_site = 0
+    try:
+        while next_site < len(sites) or futures:
+            expired = {future for future in expired if not future.done()}
+            if len(expired) >= limit or monitor.abortRequested() or (cancelled_callback and cancelled_callback()):
+                cancelled = True
+                break
+            # Keep the executor queue bounded. No backlog of scripts on abort or Kodi exit.
+            while next_site < len(sites) and len(futures) + len(expired) < limit:
+                site = sites[next_site]
+                futures[pool.submit(test, site)] = site
+                next_site += 1
+            if not futures:
+                continue
+            done, _ = concurrent.futures.wait(futures, timeout=0.5,
+                                             return_when=concurrent.futures.FIRST_COMPLETED)
+            for future in done:
+                keep(futures.pop(future), future.result())
+            now = time.monotonic()
+            for future, site in list(futures.items()):
+                if site in started and now - started[site] > SITE_TIMEOUT:
+                    del futures[future]
+                    expired.add(future)
+                    keep(site, {"site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
+                                "error": "website test exceeded {} seconds".format(SITE_TIMEOUT)})
+            active = (site for site in futures.values() if site in started)
+            upcoming = sites[next_site] if next_site < len(sites) else ""
+            progress(min(active, key=started.get, default=upcoming))
+    finally:
+        stop.set()
+        for future in futures:
+            future.cancel()
+        # Join idle workers before Kodi tears down this interpreter, never stalled network calls.
+        pool.shutdown(wait=all(f.done() for f in futures) and all(f.done() for f in expired))
+    return cancelled
 
 
 _LOADED_WEBSITES = {}
@@ -964,6 +1149,28 @@ def load_website_instance(site):
     return None
 
 
+def _media_probe(code, content_type, data):
+    """A small byte sample is evidence of a stream, not of playback or seeking."""
+    result = {"http_status": code, "content_type": content_type.split(";", 1)[0][:80]}
+    if code not in (200, 206):
+        return dict(result, status="FAILED", error="Stream returned HTTP {}".format(code))
+    prefix = bytes(data or b"")
+    if prefix.startswith(b"\xef\xbb\xbf"):
+        prefix = prefix[3:]
+    prefix = prefix.lstrip()
+    if not prefix:
+        return dict(result, status="FAILED", error="Stream returned no data")
+    if (prefix.startswith(b"#EXTM3U") or re.search(br"<MPD(?:\s|>)", prefix)
+            or (len(data) >= 12 and data[4:8] in (b"ftyp", b"styp", b"moov", b"moof", b"mdat", b"wide", b"free"))
+            or data.startswith((b"\x1aE\xdf\xa3", b"FLV", b"\x00\x00\x01\xba", b"\x00\x00\x01\xb3"))
+            or (data.startswith(b"RIFF") and data[8:12] == b"AVI ")
+            or (len(data) > 188 and data[0] == data[188] == 0x47)):
+        return dict(result, status="PASS", bytes_verified=len(data))
+    if prefix.startswith((b"<", b"{", b"[")) or content_type.lower().startswith(("text/", "application/json")):
+        return dict(result, status="FAILED", error="Stream returned a document instead of media")
+    return dict(result, status="WARNING", error="Unrecognized stream format; playback not verified")
+
+
 def probe_stream_reachability(stream_url, headers=None, timeout=15):
     if not stream_url:
         return {"status": "FAILED", "error": "Empty stream URL"}
@@ -1028,66 +1235,32 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
         except ImportError:
             requests = None
         if requests is not None:
-            with requests.get(clean_url, headers=sanitized_headers, timeout=timeout, stream=True, verify=False) as resp:
+            with requests.get(clean_url, headers=sanitized_headers, timeout=timeout, stream=True) as resp:
                 return resp.status_code, resp.headers.get("Content-Type", ""), next(resp.iter_content(512), b"")
-        import ssl
-        try:
-            ssl_ctx = ssl._create_unverified_context()
-        except Exception:
-            ssl_ctx = None
-        handlers = [urllib.request.ProxyHandler({})]
-        if ssl_ctx:
-            handlers.append(urllib.request.HTTPSHandler(context=ssl_ctx))
-        opener = urllib.request.build_opener(*handlers)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(urllib.request.Request(clean_url, headers=sanitized_headers), timeout=timeout) as resp:
             return resp.status, resp.headers.get("Content-Type", ""), resp.read(512)
 
     try:
         code, content_type, data = fetch()
-        if True:
-            prefix = bytes(data[:64]).lstrip().lower()
-            if prefix.startswith((b"<!doctype", b"<html", b"<head", b"<body")):
-                return {
-                    "status": "FAILED",
-                    "http_status": code,
-                    "error": "Stream returned HTML error page instead of video data",
-                    "stream_url": sanitize_text(clean_url),
-                }
-
-            if code in (200, 206):
-                return {
-                    "status": "PASS",
-                    "http_status": code,
-                    "content_type": content_type,
-                    "bytes_verified": len(data),
-                    "stream_url": sanitize_text(clean_url),
-                }
-            else:
-                return {
-                    "status": "FAILED",
-                    "http_status": code,
-                    "error": "Stream returned HTTP {}".format(code),
-                    "stream_url": sanitize_text(clean_url),
-                }
+        return _media_probe(code, content_type, data)
     except urllib.error.HTTPError as exc:
         return {
             "status": "FAILED",
             "http_status": exc.code,
             "error": "Stream server returned HTTP {}".format(exc.code),
-            "stream_url": sanitize_text(clean_url),
         }
     except Exception as exc:
         return {
             "status": "FAILED",
             "error": "Stream check failed: {}".format(sanitize_text(exc)),
-            "stream_url": sanitize_text(clean_url),
         }
 
 
 def _probe_playback_proxy(inst, page_url, stream_url, stream_headers):
     controller = None
     connection = None
-    result = {"status": "FAILED", "via": "playback_proxy", "stream_url": sanitize_text(stream_url)}
+    result = {"status": "FAILED", "via": "playback_proxy"}
     try:
         controller = inst.create_playback_proxy(page_url, stream_url, stream_headers)
         local = urllib.parse.urlsplit(controller.start())
@@ -1188,7 +1361,7 @@ def resolve_and_probe_stream(site, playback_url):
             except Exception as exc:
                 log("[{}] play_video error: {}".format(site, exc), xbmc.LOGWARNING)
 
-            if captured.get("probe") and captured["probe"].get("status") == "PASS":
+            if captured.get("probe"):
                 return captured["probe"]
 
             if captured.get("succeeded") and captured.get("path"):
@@ -1204,14 +1377,9 @@ def resolve_and_probe_stream(site, playback_url):
         return _probe_playback_proxy(inst, page_url, stream_url, stream_headers)
 
     probe = probe_stream_reachability(stream_url, headers=stream_headers)
-    if probe.get("status") != "PASS" and ("127.0.0.1" in stream_url or "localhost" in stream_url):
-        if captured.get("succeeded"):
-            return {
-                "status": "PASS",
-                "http_status": 200,
-                "stream_url": sanitize_text(stream_url),
-                "note": "Stream resolved via local proxy controller",
-            }
+    if (probe.get("status") != "PASS" and captured.get("succeeded")
+            and urllib.parse.urlsplit(stream_url).hostname in ("127.0.0.1", "localhost", "::1")):
+        return dict(probe, status="WARNING", error="Local proxy resolved but media was not verified")
     return probe
 
 
@@ -1240,6 +1408,7 @@ _BUTTON_RULES = (
 _SOURCE_LABEL_RE = re.compile(r"""(?:add_dir\(\s*|['"]name['"]\s*:\s*)f?["']([^"'\n]+)["']""")
 _SEARCH_ENGINES = None
 _CORE_SOURCES = {}
+_SEARCH_LOCK = threading.Lock()
 
 
 def make_check(status, detail):
@@ -1351,7 +1520,7 @@ def is_placeholder_thumb(source, icon=""):
     return not (os.path.isfile(source) and os.path.getsize(source) > 0)
 
 
-def check_thumbnails(thumbs, icon="", verify=True):
+def check_thumbnails(thumbs, icon="", verify=True, quick=False):
     sources = [_thumb_source(thumb) for thumb in thumbs]
     total = len(sources)
     summary = {"status": "missing", "attempts": 0, "loaded": 0, "failed": 0, "placeholders": 0}
@@ -1395,14 +1564,23 @@ def check_thumbnails(thumbs, icon="", verify=True):
     span = len(THUMB_SAMPLE_POSITIONS) - 1
     positions = dict.fromkeys((len(candidates) - 1) * p // span for p in THUMB_SAMPLE_POSITIONS)
     sample = [candidates[i] for i in positions]
+    if quick:
+        sample = sample[:THUMB_MIN_SAMPLES]
     deadline = time.monotonic() + THUMB_SAMPLE_BUDGET
+    image_dns = {}
     fingerprints = Counter()
     first_error = ""
     for url in sample:
+        _check_budget()
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             break
-        probe = probe_thumbnail(url, timeout=min(3.0, remaining))
+        _SITE_BUDGET.image_deadline = deadline
+        _SITE_BUDGET.image_dns = image_dns
+        try:
+            probe = probe_thumbnail(url, timeout=min(3.0, remaining))
+        finally:
+            del _SITE_BUDGET.image_deadline, _SITE_BUDGET.image_dns
         summary["attempts"] += 1
         if probe.get("status") == "loaded":
             summary["loaded"] += 1
@@ -1410,14 +1588,18 @@ def check_thumbnails(thumbs, icon="", verify=True):
                 fingerprints[probe["fingerprint"]] += 1
         else:
             summary["failed"] += 1
+            summary.setdefault("problem", probe.get("problem", "image_probe"))
             first_error = first_error or probe.get("error", "")
 
     loaded = summary["loaded"]
     attempts = summary["attempts"]
+    summary["distinct_complete_images"] = len(fingerprints)
+    summary["complete_images"] = sum(fingerprints.values())
     summary["status"] = "loaded" if loaded else "failed"
     detail = "{}/{} sampled thumbnails loaded; {}/{} placeholders".format(loaded, attempts, placeholders, total)
     if attempts < len(sample):
         detail += "; image probe time budget reached ({} of {})".format(attempts, len(sample))
+        summary.setdefault("problem", "image_budget")
     repeated = max(fingerprints.values(), default=0)
     if attempts >= 3 and repeated * 2 > attempts:
         detail += "; {} of {} sampled thumbnails are identical".format(repeated, attempts)
@@ -1434,19 +1616,20 @@ def check_thumbnails(thumbs, icon="", verify=True):
 def search_engine(site):
     """How Global Search reaches the site: Core with a site profile, Core generic, or Python."""
     global _SEARCH_ENGINES
-    if _SEARCH_ENGINES is None:
-        _SEARCH_ENGINES = {}
-        try:
+    # Other workers must never see a partially loaded registry and skip their searches.
+    with _SEARCH_LOCK:
+        if _SEARCH_ENGINES is None:
             target = get_target_addon()
             path = os.path.join(
                 xbmcvfs.translatePath(target.getAddonInfo("path")), "resources", "core_search_sources.json"
             )
-            for entry in read_json(path, []) or []:
-                _SEARCH_ENGINES[entry.get("id")] = "core profile" if entry.get("profile") else "core generic"
-                _CORE_SOURCES[entry.get("id")] = entry
-        except Exception:
-            pass
-    return _SEARCH_ENGINES.get(site, "python")
+            sources = read_json(path, []) or []
+            _CORE_SOURCES.update({entry["id"]: entry for entry in sources if isinstance(entry, dict) and entry.get("id")})
+            _SEARCH_ENGINES = {
+                name: "core profile" if entry.get("profile") else "core generic"
+                for name, entry in _CORE_SOURCES.items()
+            }
+        return _SEARCH_ENGINES.get(site, "python")
 
 
 # Russian sites only match Cyrillic words; "секс" is tried last, only when the English words found nothing.
@@ -1464,16 +1647,17 @@ def check_core_search(site, engine):
     """Global Search through the Core finds videos on this site.
 
     A page change can break a site profile without any error: the Core then reports success
-    with 0 results and Global Search never asks the module. Sites searched in Python pass.
+    with 0 results and Global Search never asks the module. Python searches are not probed.
     """
     entry = _CORE_SOURCES.get(site)
     if site in SEARCH_DISABLED:
-        return make_check("PASS", "search switched off on purpose (the site blocks it behind Cloudflare)")
+        return make_check("SKIPPED", "search disabled for this site")
     if not entry or not engine.startswith("core"):
-        return make_check("PASS", "searched in Python")
+        return make_check("SKIPPED", "Python search not probed")
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     reason = ""
     for query in CORE_SEARCH_QUERIES:
+        _check_budget()
         payload = json.dumps({"query": query, "sources": [entry], "concurrency": 1,
                               "timeout_ms": 12000, "max_results_per_site": 20}).encode("utf-8")
         request = urllib.request.Request("{}/search".format(CORE_API_URL), data=payload,
@@ -1524,7 +1708,7 @@ def summarize_checks(checks):
     problems = []
     for name in CHECK_ORDER:
         entry = checks.get(name)
-        if not entry or entry["status"] == "PASS" or name == "core":
+        if not entry or entry["status"] in ("PASS", "SKIPPED") or name == "core":
             continue
         problems.append("{}: {}".format(name, entry["detail"]))
         if entry["status"] == "FAILED" and name in BLOCKING_CHECKS:
@@ -1534,21 +1718,8 @@ def summarize_checks(checks):
     return status, problems
 
 
-def run_checklist(site, result, core_result):
+def run_checklist(site, result, core_ready=True):
     checks = {}
-    core_page = None
-    if core_result is None:
-        checks["reachable"] = make_check("WARNING", "core not running, domain not checked")
-    else:
-        core_page = core_result.get("core_page")
-        if core_result.get("status") == "FAILED":
-            messages = (core_result.get("listing") or {}).get("messages") or []
-            checks["reachable"] = make_check(
-                "FAILED", "; ".join(messages) or "HTTP {}".format(core_result.get("http_status"))
-            )
-        else:
-            checks["reachable"] = make_check("PASS", "HTTP {}".format(core_result.get("http_status")))
-
     transport = _core_transport()
     # Older add-ons have no per-thread counts; their global counts are right when run serially.
     count = (getattr(transport, "thread_stats", None) or transport.stats) if transport else None
@@ -1556,43 +1727,64 @@ def run_checklist(site, result, core_result):
     try:
         inst = load_website_instance(site)
         listing = inspect_listing(site, verify_thumbnail=True, deep=True, icon=getattr(inst, "icon", ""))
+    except _SiteExpired:
+        raise
     except Exception as exc:
         listing = {"status": "FAILED", "messages": [sanitize_text(exc)], "videos": 0}
+    _check_budget()
     after = count() if count else None
     playback_urls = listing.pop("playback_urls", [])
-    listing.pop("video_thumbs", None)
     buttons = listing.pop("buttons", [])
     result["listing"] = listing
 
-    checks["english"] = check_language(
-        module_start_url(site), core_page, [url for _, _, url in buttons], site
-    )
     video_count = len(playback_urls)
+    start_url = module_start_url(site)
+    core_page = None
     if video_count:
+        checks["reachable"] = make_check("PASS", "videos returned by the add-on")
         checks["videos"] = make_check("PASS", "{} videos".format(video_count))
     else:
+        # A separate network probe only explains empty lists. It cannot certify or veto a Kodi listing.
+        probe = run_core_diagnostic(site, mode=result["mode"], url=start_url) if core_ready else None
+        if probe:
+            core_page = probe.get("core_page")
+            code = int(probe.get("http_status") or 0)
+            reason = "; ".join((probe.get("listing") or {}).get("messages") or [])
+            if 200 <= code < 400:
+                checks["reachable"] = make_check("PASS", "HTTP {}".format(code))
+            else:
+                detail = "HTTP {}".format(code) if code else "No HTTP response"
+                checks["reachable"] = make_check("FAILED", sanitize_text(reason) or detail)
+        else:
+            checks["reachable"] = make_check("SKIPPED", "no domain probe available")
         checks["videos"] = make_check("FAILED", "; ".join(listing.get("messages") or []) or "no videos listed")
-    if video_count and checks["reachable"]["status"] == "FAILED":
-        # The Core's bare probe was turned away, but the module got through with its own headers:
-        # nothing to repair, the probe's answer stays in the detail.
-        checks["reachable"] = make_check("PASS", "module lists videos; the bare probe got: {}".format(checks["reachable"]["detail"]))
+    checks["english"] = check_language(start_url, core_page, [url for _, _, url in buttons], site)
     checks["buttons"] = check_buttons(buttons, offered_buttons(site), video_count, site)
-    checks["thumbnails"] = (listing.get("thumbnail") or {}).get("check") or make_check("FAILED", "no videos to check")
     if video_count:
+        checks["thumbnails"] = (listing.get("thumbnail") or {}).get("check") or make_check("WARNING", "no thumbnail data")
         index = min(TEST_VIDEO_INDEX, video_count - 1)
+        if result["mode"] == "retest":
+            # A single broken upload is not evidence that the whole site is broken.
+            first_url = playback_urls[index]
+            index = next((i for i, url in enumerate(playback_urls) if url and url != first_url), index)
+        _check_budget()
         stream = resolve_and_probe_stream(site, playback_urls[index])
-        result["stream_probe"] = stream
+        result["stream_probe"] = dict(stream, video_number=index + 1)
         if stream.get("status") == "PASS":
             via = " via playback proxy" if stream.get("via") == "playback_proxy" else ""
             checks["playback"] = make_check("PASS", "video #{} resolved and reachable{}".format(index + 1, via))
         else:
             checks["playback"] = make_check(
-                "FAILED", "video #{}: {}".format(index + 1, stream.get("error") or "stream test failed")
+                stream.get("status", "FAILED"), "video #{}: {}".format(index + 1, stream.get("error") or "stream test failed")
             )
     else:
-        checks["playback"] = make_check("FAILED", "no video to play")
+        checks["thumbnails"] = checks["playback"] = make_check("SKIPPED", "no videos listed")
+    _check_budget()
     engine = search_engine(site)
-    checks["search"] = check_core_search(site, engine)
+    if not video_count or not core_ready:
+        checks["search"] = make_check("SKIPPED", "no videos listed" if not video_count else "Core unavailable")
+    else:
+        checks["search"] = check_core_search(site, engine)
     checks["core"] = check_core(before, after, engine)
 
     result["checks"] = checks
@@ -1602,8 +1794,8 @@ def run_checklist(site, result, core_result):
     return result
 
 
-def run_site_test(site, mode="smart"):
-    started = time.time()
+def run_site_test(site, mode="smart", core_ready=True, fast=False):
+    started = time.monotonic()
     result = {
         "site": site,
         "label": website_label(site),
@@ -1614,91 +1806,47 @@ def run_site_test(site, mode="smart"):
     if site in KNOWN_EXTERNAL_ISSUES:
         result["status"] = "IGNORED"
         result["external_issue"] = KNOWN_EXTERNAL_ISSUES[site]
-        result["elapsed_seconds"] = round(time.time() - started, 2)
+        result["elapsed_seconds"] = round(time.monotonic() - started, 2)
         result["finished_at"] = now_iso()
         return result
 
-    # Inspect the actual list items without spending time on playback in quick mode.
-    if mode == "quick":
-        listing = inspect_listing(site, verify_thumbnail=True, deep=True)
-        listing.pop("playback_urls", None)
-        result.update(status=listing["status"], listing=listing, finished_at=now_iso(),
-                      elapsed_seconds=round(time.time() - started, 2))
-        if listing.get("messages"):
-            result["error"] = "; ".join(listing["messages"])
-        return result
-
-    # In smart/detail/full mode: fast-fail if Core detected DNS or domain failure
-    core_fast = run_core_diagnostic(site, mode=mode, url=module_start_url(site) if mode != "full" else None)
-    if mode != "full":
-        try:
-            run_checklist(site, result, core_fast)
-        except Exception as exc:
-            result["status"] = "FAILED"
-            result["error"] = sanitize_text(exc)
-        result["elapsed_seconds"] = round(time.time() - started, 2)
-        result["finished_at"] = now_iso()
-        return result
-    if core_fast is not None and core_fast.get("status") == "FAILED":
-        return core_fast
-
-    # 2. Kodi listing inspection
     try:
-        detailed = mode in ("full", "detail", "playback", "smart")
-        listing = inspect_listing(site, verify_thumbnail=True, deep=detailed)
-        playback_urls = listing.pop("playback_urls", [])
-        result["listing"] = listing
-        result["status"] = listing.get("status", "FAILED")
-
-        if result["status"] == "FAILED":
-            messages = listing.get("messages") or []
-            result["error"] = "; ".join(messages) if messages else "Listing failed"
-            result["elapsed_seconds"] = round(time.time() - started, 2)
-            result["finished_at"] = now_iso()
-            return result
-
-        # 3. Stream verification
-        if mode in ("smart", "playback", "stream", "detail"):
-            # Lightweight background stream resolution & preflight probe
-            if not playback_urls:
-                result["status"] = "FAILED"
-                result["error"] = "No playable video found in listing"
-            else:
-                stream_test = resolve_and_probe_stream(site, playback_urls[0])
-                result["stream_probe"] = stream_test
-                if stream_test.get("status") == "FAILED":
+        if mode in ("quick", "full"):
+            listing = inspect_listing(site, deep=True, quick=mode == "quick",
+                                      in_worker=fast and mode == "quick")
+            playback_urls = listing.pop("playback_urls", [])
+            listing.pop("buttons", None)
+            result.update(status=listing["status"], listing=listing)
+            if listing.get("messages"):
+                result["error"] = "; ".join(listing["messages"])
+            if mode == "full" and playback_urls:
+                playback = inspect_playback_candidates(playback_urls, seek_enabled=True)
+                result["playback"] = playback
+                if playback.get("status") == "FAILED":
                     result["status"] = "FAILED"
-                    result["error"] = stream_test.get("error") or "Stream playback test failed"
-                else:
-                    # Stream resolution & probe passed!
-                    thumb = listing.get("thumbnail") or {}
-                    if thumb.get("status") == "missing":
-                        result["status"] = "WARNING"
-                        result["advisories"] = ["Thumbnail missing"]
-                    else:
-                        result["status"] = "PASS"
-                        if thumb.get("status") == "failed":
-                            result["advisories"] = ["Thumbnail could not be verified automatically"]
-
-        elif mode == "full":
-            playback = inspect_playback_candidates(
-                playback_urls,
-                seek_enabled=True,
-            )
-            result["playback"] = playback
-            if playback.get("status") == "FAILED":
-                result["status"] = "FAILED"
-                result["error"] = "; ".join(playback.get("messages") or ["Playback failed"])
-            elif playback.get("status") == "WARNING":
-                result["status"] = "WARNING"
-            elif playback.get("status") == "PASS":
-                result["status"] = "PASS"
-
+                    result["error"] = "; ".join(playback.get("messages") or ["Playback failed"])
+                elif playback.get("status") == "WARNING":
+                    result["status"] = "WARNING"
+        else:
+            run_checklist(site, result, core_ready=core_ready)
+        _check_budget()
+    except _SiteExpired as exc:
+        result.update(status="TIMEOUT", error=str(exc))
     except Exception as exc:
         result["error"] = sanitize_text(exc)
         result["status"] = "FAILED"
+    finally:
+        # Only the private Kodi screening worker owns these module instances.
+        # Tactile and real Kodi directories may still need their image servers.
+        if fast and mode == "quick":
+            close = getattr(_LOADED_WEBSITES.get(site), "close_diagnostic_resources", None)
+            if close:
+                try:
+                    close()
+                except Exception as exc:
+                    log("{}: cleanup failed ({})".format(site, type(exc).__name__), xbmc.LOGWARNING)
 
-    result["elapsed_seconds"] = round(time.time() - started, 2)
+    result["elapsed_seconds"] = round(time.monotonic() - started, 2)
     result["finished_at"] = now_iso()
     return result
 
@@ -1720,8 +1868,12 @@ def sanitize_text(value):
     return text[:1000]
 
 
-def environment_info():
+def environment_info(health=None):
     target = get_target_addon()
+    try:
+        service_version = xbmcaddon.Addon("service.adulthideout.core").getAddonInfo("version")
+    except Exception:
+        service_version = ""
     if xbmc.getCondVisibility("System.Platform.Android"):
         platform_name = "Android"
     elif xbmc.getCondVisibility("System.Platform.Windows"):
@@ -1740,6 +1892,8 @@ def environment_info():
         "skin": xbmc.getSkinDir(),
         "adult_hideout_version": target.getAddonInfo("version"),
         "diagnostics_version": ADDON.getAddonInfo("version"),
+        "core_service_version": service_version,
+        "core": health if health is not None else core_health(),
     }
 
 
@@ -1751,11 +1905,14 @@ def read_json(path, default=None):
         return default
 
 
-def write_json(path, payload):
+def write_json(path, payload, compact=False):
     ensure_directories()
     temporary = path + ".tmp"
     with open(temporary, "w", encoding="utf-8") as handle:
-        json.dump(payload, handle, indent=2, sort_keys=True, ensure_ascii=True)
+        if compact:
+            json.dump(payload, handle, separators=(",", ":"), ensure_ascii=True)
+        else:
+            json.dump(payload, handle, indent=2, sort_keys=True, ensure_ascii=True)
     for attempt in range(8):
         try:
             os.replace(temporary, path)
@@ -1789,7 +1946,20 @@ def cleanup_old_reports(keep=10):
             pass
 
 
-def build_report(mode, results, started_at, cancelled=False):
+def build_report(mode, results, started_at, cancelled=False, requested_sites=None, health=None):
+    seen = {item.get("site") for item in results if item.get("site")}
+    expected = set(requested_sites) if requested_sites is not None else seen
+    complete = bool(expected) and not cancelled and seen == expected and len(seen) == len(results)
+    coverage = {
+        "with_videos": sum(bool((item.get("listing") or {}).get("videos")) for item in results),
+        "listing_routes": dict(Counter(item["listing"]["route"] for item in results
+                                       if (item.get("listing") or {}).get("route"))),
+        "thumbnail_samples": sum(((item.get("listing") or {}).get("thumbnail") or {}).get("attempts", 0)
+                                 for item in results),
+        "stream_probes": sum("stream_probe" in item for item in results),
+        "verified_streams": sum((item.get("stream_probe") or {}).get("status") == "PASS" for item in results),
+        "player_tests": sum("playback" in item for item in results),
+    }
     return {
         "schema_version": REPORT_SCHEMA_VERSION,
         "run": {
@@ -1797,8 +1967,12 @@ def build_report(mode, results, started_at, cancelled=False):
             "started_at": started_at,
             "finished_at": now_iso(),
             "cancelled": bool(cancelled),
+            "requested": len(expected),
+            "completed": len(seen & expected),
+            "complete": complete,
         },
-        "environment": environment_info(),
+        "environment": environment_info(health),
+        "coverage": coverage,
         "summary": report_summary(results),
         "sites": results,
         "privacy": {

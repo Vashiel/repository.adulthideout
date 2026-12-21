@@ -19,6 +19,8 @@ from resources.lib.proxy_utils import PlaybackGuard, ProxyController
 class InPorn(BaseWebsite):
     label = "InPorn"
     min_duration = 600
+    fill_items = 20
+    fill_pages = 5
     sort_options = ["Latest", "Most Viewed", "Top Rated", "Longest"]
     sort_values = ["latest-updates", "most-viewed", "top-rated", "longest"]
 
@@ -125,15 +127,6 @@ class InPorn(BaseWebsite):
         parts = parsed.path.strip("/").split("/")
         category = parts[1] if len(parts) > 1 and parts[0] == "categories" else ""
         section = "search" if search else ("categories" if category else "")
-        payload = self._json(
-            self._video_api(
-                page,
-                section=section,
-                object_id=category,
-                search=search,
-            ),
-            referer=url,
-        )
         if page == 1:
             self.add_dir("Search", "", 5, self.icons.get("search", self.icon))
             self.add_dir(
@@ -142,15 +135,26 @@ class InPorn(BaseWebsite):
                 8,
                 self.icons.get("categories", self.icon),
             )
-        shown = self._render_videos(payload, url)
-        pages = int(payload.get("pages") or 1)
-        if page < pages:
+        # Most uploads are now clips under min_duration (12/2026: none of the 60 latest), so read
+        # on through a few API pages until the listing is worth showing. "page" is the API page.
+        shown, api_page = 0, page
+        while True:
+            payload = self._json(
+                self._video_api(api_page, section=section, object_id=category, search=search),
+                referer=url,
+            )
+            shown += self._render_videos(payload, url)
+            pages = int(payload.get("pages") or 1)
+            if shown >= self.fill_items or api_page >= pages or api_page - page + 1 >= self.fill_pages:
+                break
+            api_page += 1
+        if api_page < pages:
             self.add_dir(
                 "Next Page",
                 url,
                 2,
                 self.icons.get("default", self.icon),
-                page=page + 1,
+                page=api_page + 1,
             )
         if not shown:
             self.notify_error("No full-length InPorn videos found on this page")
