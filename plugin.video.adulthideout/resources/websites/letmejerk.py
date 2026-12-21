@@ -366,9 +366,9 @@ class LetmejerkWebsite(BaseWebsite):
         if not vid_match:
             return None
         vid = vid_match.group(1)
-        # The page names its stream (stream.letmejerk.com/live/...m3u8); videos.letmejerk.com is gone.
+        # The page names its stream (stream.letmejerk.app/live/...m3u8, .com until 12/2026).
         page = self.make_request(url) or ""
-        live = re.search(r'https?://stream\.letmejerk\.com/live/[^"\'\s<>]+\.m3u8[^"\'\s<>]*', page)
+        live = re.search(r'https?://stream\.letmejerk\.(?:app|com)/live/[^"\'\s<>]+\.m3u8[^"\'\s<>]*', page)
         if not live:
             return None
         stream_url = self._normalize_stream_url(live.group(0))

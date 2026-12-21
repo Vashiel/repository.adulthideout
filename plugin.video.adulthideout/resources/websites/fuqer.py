@@ -178,13 +178,13 @@ class Fuqer(BaseWebsite):
                 xbmc.log("[Fuqer][Resolve] Failed to get video page HTML", xbmc.LOGERROR)
                 return None
             
-            match = re.search(r'var defaultRaw\s*=\s*"([^"]+)"', html_text)
+            match = re.search(r'var (?:signedMediaUri|defaultRaw)\s*=\s*"([^"]+)"', html_text)
             if not match:
-                xbmc.log("[Fuqer][Resolve] defaultRaw not found in HTML", xbmc.LOGERROR)
+                xbmc.log("[Fuqer][Resolve] No media path found in HTML", xbmc.LOGERROR)
                 return None
                 
             video_url = match.group(1).replace(r'\/', '/')
-            xbmc.log(f"[Fuqer][Resolve] Found defaultRaw: {video_url}", xbmc.LOGINFO)
+            xbmc.log(f"[Fuqer][Resolve] Found media path: {video_url}", xbmc.LOGINFO)
             
             try:
                 r = self.scraper.request("GET", "https://www.fuqer.com/secure_link.php", 
@@ -199,7 +199,7 @@ class Fuqer(BaseWebsite):
                                    allow_redirects=False, timeout=60)
             
             if r.status_code in [301, 302] and 'Location' in r.headers:
-                stream_url = r.headers['Location']
+                stream_url = urllib.parse.urljoin("https://www.fuqer.com/", r.headers['Location'])  # relative since 12/2026
                 xbmc.log(f"[Fuqer][Resolve] Signed URL: {stream_url}", xbmc.LOGINFO)
                 headers = f"User-Agent={urllib.parse.quote(self.UA)}&Referer={urllib.parse.quote(self.BASE_URL)}"
                 return f"{stream_url}|{headers}"

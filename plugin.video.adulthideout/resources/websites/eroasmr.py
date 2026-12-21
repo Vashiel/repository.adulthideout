@@ -132,7 +132,11 @@ class EroASMR(BaseWebsite):
         self.end_directory()
 
     def play_video(self, url):
-        html_content = self.make_request(url)
+        from resources.lib.core_transport import bypass
+        # The get_video link is bound to the User-Agent that loaded the page. The Core brings
+        # its own, and the stream then answered 403.
+        with bypass():
+            html_content = self.make_request(url)
         if not html_content:
             self.notify_error("Failed to load page")
             return

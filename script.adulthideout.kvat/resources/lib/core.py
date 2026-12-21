@@ -1236,7 +1236,10 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
             requests = None
         if requests is not None:
             with requests.get(clean_url, headers=sanitized_headers, timeout=timeout, stream=True) as resp:
-                return resp.status_code, resp.headers.get("Content-Type", ""), next(resp.iter_content(512), b"")
+                if resp.status_code < 400:
+                    return resp.status_code, resp.headers.get("Content-Type", ""), next(resp.iter_content(512), b"")
+        # The proxy's other client (use_urllib=True) sends no Accept header and keeps the Cookie
+        # on redirects; neporn's video server accepts only that.
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(urllib.request.Request(clean_url, headers=sanitized_headers), timeout=timeout) as resp:
             return resp.status, resp.headers.get("Content-Type", ""), resp.read(512)

@@ -87,6 +87,8 @@ def _extract_pass_md5(html):
 
 
 def resolve(url, referer=None, headers=None):
+    # Only the embed page names the stream; my3cloud.com's /d/ download page does not.
+    url = re.sub(r"^(https?://[^/]+)/d/", r"\1/e/", url)
     xbmc.log(f"[AdultHideout][doodstream] Resolving: {url}", xbmc.LOGINFO)
 
     ua = random.choice(USER_AGENTS)

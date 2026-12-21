@@ -3,7 +3,7 @@
 Parsers repaired after the sites changed their markup (12/2026), checked on small samples.
 """
 import importlib, os, sys, tempfile, types
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 PLUGIN = os.path.join(ROOT, "plugin.video.adulthideout")
@@ -84,4 +84,52 @@ inporn.end_directory = inporn.notify_error = lambda *a, **k: None
 inporn.process_content("BOOTSTRAP")
 assert requested == [1, 2, 3] and len(links) == 23 and ("Next Page", 4) in dirs, (requested, len(links), dirs)
 print("inporn ok")
+
+# Streams, 12/2026: moved domains, changed player markup and links bound to their page.
+from resources.lib.resolvers import resolver, vtube_resolver
+
+assert resolver.resolver_key_for_embed("https://my3cloud.com/e/abc") == "doodstream"
+assert resolver.resolver_key_for_embed("https://nuvorel.top/embed-abc.html") == "vtube"
+assert vtube_resolver._normalise_embed_url("https://nuvorel.top/embed-abc.html") == "https://nuvorel.top/embed-abc.html"
+assert vtube_resolver._normalise_embed_url("https://vtplay.net/embed-abc.html") == "https://vtbe.to/embed-abc.html"
+
+letmejerk = site("letmejerk", "LetmejerkWebsite")
+for host in ("app", "com"):
+    stream = "https://stream.letmejerk.{}/live/abc_1.m3u8".format(host)
+    letmejerk.make_request = lambda url, *a, **k: '<source src="{}">'.format(stream)
+    assert letmejerk.resolve_recording_stream("https://www.letmejerk.com/j/abc/title")["url"] == stream
+
+javtiful = site("javtiful", "Javtiful")
+posted = []
+
+
+class Reply:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+    def read(self):
+        return b'{"success": true, "sources": [{"src": "/playback/token=t", "size": 720}]}'
+
+
+with patch("urllib.request.urlopen", side_effect=lambda request, **k: posted.append(request.full_url) or Reply()):
+    for playback in ('{"ticket":"t"}', '{"endpoint":"/video/7/playback","ticket":"t"}'):
+        page = '{"videoId":7,"playback":' + playback + ',"videoTitle":"T"}'
+        assert javtiful._extract_stream_url(page, "https://javtiful.com/video/7/x") == "https://javtiful.com/playback/token=t"
+assert posted == ["https://javtiful.com/video/7/playback"] * 2, posted
+
+eightk = site("8kporner", "EightKPorner")
+eightk._get = lambda *a, **k: ""
+eightk._stream_variants = lambda page: [(720, "https://ok6-31.vkuser.net/?urls=176.112.172.39&id=1")]
+resolved = eightk.resolve_recording_stream("https://8kporner.com/watch/x.html")
+assert resolved["url"].startswith("https://ok6-31.vkuser.net/") and "Host" not in resolved["headers"], resolved
+
+allpornstream = site("allpornstream", "AllPornStream")
+asked = []
+allpornstream._make_request = lambda url: asked.append(url) or ""
+allpornstream.resolve_recording_stream("https://allpornstream.com/post/1/a-\U0001f351%20b")
+assert asked == ["https://allpornstream.com/post/1/a-%F0%9F%8D%91%20b"], asked
+print("streams ok")
 print("site repairs ok")

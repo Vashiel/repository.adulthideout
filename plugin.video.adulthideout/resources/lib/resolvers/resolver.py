@@ -86,7 +86,7 @@ RESOLVERS = [
         "hosts": (
             "dood", "dooood", "dsvplay", "ds2play", "myvidplay", "playmogo.com", "vide0.net", "vidply.com",
             "dood.stream", "dood.li", "doodstream.link", "doodstream.co",
-            "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com",
+            "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com", "my3cloud.com",
         ),
     },
     {
@@ -156,7 +156,7 @@ RESOLVERS = [
         "key": "vtube",
         "setting": "resolver_enable_vtube",
         "module": "vtube_resolver",
-        "hosts": ("vtube.to", "vtplay.net", "vtbe.net", "vtbe.to", "vtube.network"),
+        "hosts": ("vtube.to", "vtplay.net", "vtbe.net", "vtbe.to", "vtube.network", "nuvorel.top"),
     },
     {
         "key": "vidello",

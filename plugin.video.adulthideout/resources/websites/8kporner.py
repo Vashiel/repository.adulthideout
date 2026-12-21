@@ -63,25 +63,12 @@ class EightKPorner(PlayTubeWebsite):
         variants = self._stream_variants(self._get(url, referer=self.base_url))
         if not variants:
             return None
-        stream_url = variants[0][1]
-        headers = self._headers(url, "*/*")
-        parsed = urllib.parse.urlsplit(stream_url)
-        cdn_ips = urllib.parse.parse_qs(parsed.query).get("urls", [""])[0].split(";")
-        if cdn_ips and self._is_ipv4(cdn_ips[0]):
-            headers["Host"] = parsed.netloc
-            stream_url = urllib.parse.urlunsplit(
-                (parsed.scheme, cdn_ips[0], parsed.path, parsed.query, parsed.fragment)
-            )
+        # By hostname: the certificate does not cover the IP addresses in the link's "urls" list.
         return {
-            "url": stream_url,
-            "headers": headers,
+            "url": variants[0][1],
+            "headers": self._headers(url, "*/*"),
             "extension": "mp4",
         }
-
-    @staticmethod
-    def _is_ipv4(value):
-        parts = (value or "").split(".")
-        return len(parts) == 4 and all(part.isdigit() and 0 <= int(part) <= 255 for part in parts)
 
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)

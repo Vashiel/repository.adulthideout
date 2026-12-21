@@ -217,6 +217,11 @@ with HTTPServer(("127.0.0.1", 0), PlaybackReply) as server:
             server.replies, server.language = [(206, mp4_header)], None
             assert core.probe_stream_reachability(url, headers=sent)["status"] == "PASS"
             assert server.language == "en-US", (url, server.language)
+        # neporn's video server refuses requests but serves urllib, the client its proxy uses.
+        server.replies = [(403, b""), (206, mp4_header)]
+        assert core.probe_stream_reachability(direct_url)["status"] == "PASS"
+        server.replies = [(403, b""), (403, b"")]
+        assert core.probe_stream_reachability(direct_url)["http_status"] == 403
     finally:
         server.shutdown()
         worker.join()

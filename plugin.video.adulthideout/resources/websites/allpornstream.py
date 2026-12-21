@@ -635,6 +635,8 @@ class AllPornStream(BaseWebsite):
         return "mydaddy.cc/video/" in self._decode_next_strings(page_html).lower()
 
     def resolve_recording_stream(self, url):
+        # Post links may contain emoji, which no Referer header can carry.
+        url = urllib.parse.quote(url, safe="%/:=&?~#+!$,;'@()*[]")
         page_html = self._make_request(url)
         if not page_html:
             return None

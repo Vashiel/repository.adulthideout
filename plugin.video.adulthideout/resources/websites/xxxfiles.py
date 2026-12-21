@@ -102,9 +102,9 @@ class XXXFiles(BaseWebsite):
             if not page_url.startswith('http'):
                 page_url = f"{self.base_url}{page_url}"
                 
-            # Only accept actual video URLs: /videos/NNNNN/HASH/ or search-result URLs
+            # Only accept actual video URLs: /videos/NNNNN/SLUG/ (a hash until 12/2026)
             # This filters out suggest-model, pagination, category, model links etc.
-            is_video_url = bool(re.search(r'/videos/\d+/[a-f0-9]+/', page_url))
+            is_video_url = bool(re.search(r'/videos/\d+/[^/]+/', page_url))
             if not is_video_url:
                 continue
 
@@ -243,8 +243,10 @@ class XXXFiles(BaseWebsite):
         seen = set()
         for match in stream_matches:
             stream_url = match.group(1)
-            # Ensure it has exactly one trailing slash for the xxxfiles redirect logic
-            stream_url = stream_url.rstrip('/') + '/'
+            # Exactly one trailing slash for the redirect, but not behind a query: that broke
+            # the ?v-acctoken= links the site uses since 12/2026 (403).
+            if '?' not in stream_url:
+                stream_url = stream_url.rstrip('/') + '/'
             
             if stream_url in seen:
                 continue

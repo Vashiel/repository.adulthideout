@@ -196,9 +196,13 @@ class Javtiful(KVSTubeWebsite):
         self._process_directory(url or self._absolute(self.channels_path), "/channel/", 10, "categories")
 
     def _extract_stream_url(self, html_content, referer=None):
-        match = re.search(r'"playback"\s*:\s*\{\s*"endpoint"\s*:\s*"([^"]+)"\s*,\s*"ticket"\s*:\s*"([^"]+)"', html_content or "")
-        if match:
-            endpoint, ticket = match.group(1), match.group(2)
+        ticket = re.search(r'"playback"\s*:\s*\{[^{}]*?"ticket"\s*:\s*"([^"]+)"', html_content or "")
+        endpoint = re.search(r'"playback"\s*:\s*\{[^{}]*?"endpoint"\s*:\s*"([^"]+)"', html_content or "")
+        video_id = re.search(r'"videoId"\s*:\s*"?(\d+)', html_content or "")
+        # Since 12/2026 the page names no endpoint; the site's watch.js builds it from the id.
+        endpoint = endpoint.group(1) if endpoint else "/video/{}/playback".format(video_id.group(1)) if video_id else ""
+        if ticket and endpoint:
+            ticket = ticket.group(1)
             api_url = self._absolute(endpoint)
             payload = urllib.parse.urlencode({"ticket": ticket}).encode("utf-8")
             headers = {
