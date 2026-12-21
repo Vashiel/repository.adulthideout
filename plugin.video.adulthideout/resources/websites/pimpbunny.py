@@ -100,30 +100,10 @@ class PimpBunny(KVSTubeWebsite):
     def _extract_stream_url(self, html_content, referer=None):
         # Since 12/2026 the player is an Astro island: its props carry the signed get_video
         # links (initialSource = the site's default quality) instead of KVS flashvars. The
-        # link needs the session's bunny_shield cookie, which resolve_recording_stream passes on.
+        # link answers 403 to requests without Accept-Language.
         props = html.unescape(html_content or "")
         match = (re.search(r'"initialSource"\s*:\s*\[\s*0\s*,\s*"(https?://[^"]+/get_video/[^"]+)"', props)
                  or re.search(r'"src"\s*:\s*\[\s*0\s*,\s*"(https?://[^"]+/get_video/[^"]+\.mp4[^"]*)"', props))
         if match:
             return match.group(1)
         return super()._extract_stream_url(html_content, referer)
-
-    def resolve_recording_stream(self, url):
-        # The get_video token belongs to the session that loaded the page (bunny_shield cookie,
-        # User-Agent). _get asks the Core first, and the stream refused the Core's token with
-        # 403 in Kodi, so this page is loaded with the module's own session.
-        from resources.lib.core_transport import bypass
-        try:
-            with bypass():
-                response = self.session.get(url, headers=self._headers(self.base_url), timeout=15)
-        except Exception as exc:
-            self.logger.warning("PimpBunny page request failed for %s: %s", url, exc)
-            return None
-        stream_url = self._extract_stream_url(response.text, referer=url) if response.status_code == 200 else None
-        if not stream_url:
-            return None
-        headers = self._headers(url, accept="*/*")
-        cookies = self.session.cookies.get_dict()
-        if cookies:
-            headers["Cookie"] = "; ".join("{}={}".format(key, value) for key, value in cookies.items())
-        return {"url": stream_url, "headers": headers, "extension": "mp4"}

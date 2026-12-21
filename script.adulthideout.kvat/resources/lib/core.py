@@ -1201,7 +1201,7 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
 
     if sep and pipe_headers:
         for k, v in urllib.parse.parse_qsl(pipe_headers):
-            if k.lower() in ("accept-language", "accept-encoding", "connection", "upgrade-insecure-requests"):
+            if k.lower() in ("accept-encoding", "connection", "upgrade-insecure-requests"):
                 continue
             if k.lower() == "accept" and "html" in str(v).lower():
                 continue
@@ -1210,7 +1210,7 @@ def probe_stream_reachability(stream_url, headers=None, timeout=15):
             req_headers[k] = v
     if headers:
         for k, v in headers.items():
-            if k.lower() in ("accept-language", "accept-encoding", "connection", "upgrade-insecure-requests"):
+            if k.lower() in ("accept-encoding", "connection", "upgrade-insecure-requests"):
                 continue
             if is_m3u8 and k.lower() == "range":
                 continue

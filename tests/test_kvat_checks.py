@@ -162,6 +162,7 @@ class PlaybackReply(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.requested_ranges.append(self.headers.get("Range"))
+        self.server.language = self.headers.get("Accept-Language")
         status, payload = self.server.replies.pop(0)
         self.send_response(status)
         self.send_header("Content-Type", "video/mp4")
@@ -209,6 +210,13 @@ with HTTPServer(("127.0.0.1", 0), PlaybackReply) as server:
                 assert instance.create_playback_proxy.call_count == 5
                 instance.play_video.assert_not_called()
                 direct.assert_not_called()
+
+        # pimpbunny refuses the stream (403) without the Accept-Language its page was loaded with.
+        direct_url = "http://127.0.0.1:{}/sample.mp4".format(server.server_port)
+        for url, sent in ((direct_url, {"Accept-Language": "en-US"}), (direct_url + "|Accept-Language=en-US", None)):
+            server.replies, server.language = [(206, mp4_header)], None
+            assert core.probe_stream_reachability(url, headers=sent)["status"] == "PASS"
+            assert server.language == "en-US", (url, server.language)
     finally:
         server.shutdown()
         worker.join()
