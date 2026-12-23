@@ -209,6 +209,11 @@ class Pervertium(BaseWebsite):
             orig_match = self.RE_THUMB.search(block)
             if orig_match:
                 thumb = orig_match.group("thumb")
+            else:
+                # The last rows of a list are not lazy-loaded.
+                src_match = re.search(r'<img[^>]+src="((?!data:)[^"]+)"', block)
+                thumb = src_match.group(1) if src_match else ""
+            if thumb:
                 if not thumb.startswith('http'):
                     thumb = urllib.parse.urljoin(self.BASE_URL, thumb)
 

@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import html
 import re
 import urllib.parse
 
@@ -67,6 +68,12 @@ class PornEZ(WordPressApiTube):
                     "headers": self._headers(iframe_url),
                     "extension": "m3u8",
                 }
+
+        # Some posts put a plain video tag into the iframe's srcdoc.
+        for doc in re.findall(r'<iframe\b[^>]*\bsrcdoc="([^"]+)"', page_html or "", re.IGNORECASE):
+            source = re.search(r'<source\b[^>]*\bsrc="(https?://[^"]+\.mp4[^"]*)"', html.unescape(doc), re.IGNORECASE)
+            if source and "/shorts/" not in source.group(1):  # previews below the video
+                return {"url": html.unescape(source.group(1)), "headers": self._headers(url), "extension": "mp4"}
 
         mirrors = []
         for value in re.findall(r'<iframe\b[^>]+src=["\']([^"\']+)', page_html or "", re.IGNORECASE):

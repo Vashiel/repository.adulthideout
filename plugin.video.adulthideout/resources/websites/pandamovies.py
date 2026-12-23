@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from resources.lib.resolvers import resolver
 from resources.lib.host_links import extract_host_links
 from resources.lib.movie_cards import parse_movie_cards
+from resources.lib.wordpress_api_tube import WordPressApiTube
 from resources.websites.xopenload import XopenloadWebsite
 
 
@@ -118,6 +119,12 @@ class PandaMoviesWebsite(XopenloadWebsite):
                 seen.add(target)
                 entries.append((label, target))
         return entries
+
+    def process_content(self, url, page=1):
+        if "/?s=" in (url or ""):
+            # The search page only answers browsers; the site's public WordPress API lists the same films.
+            return WordPressApiTube(self.name, "PandaMovies", self.base_url + "/", self.addon_handle, self.addon).process_content(url, page)
+        return super().process_content(url)
 
     def search(self, query):
         if query:

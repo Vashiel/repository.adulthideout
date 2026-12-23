@@ -29,21 +29,21 @@ except ImportError:
 
 
 class LetmejerkWebsite(BaseWebsite):
-    BASE_URL = "https://www.letmejerk.com"
+    BASE_URL = "https://letmejerk.app"
 
     def __init__(self, addon_handle, addon=None):
         super().__init__(
             name="letmejerk",
             base_url=self.BASE_URL,
-            search_url="https://www.letmejerk.com/search.php?q={}",
+            search_url="https://letmejerk.app/seek?k={}",
             addon_handle=addon_handle,
             addon=addon
         )
         self.sort_options = ["Popular", "Latest", "Top Rated"]
         self.sort_paths = {
-            0: "/?sort=pop",
-            1: "/?sort=latest",
-            2: "/?sort=top"
+            0: "/hot",
+            1: "/",
+            2: "/top"
         }
         self.icon = os.path.join(self.addon.getAddonInfo('path'), 'resources', 'logos', 'letmejerk.png')
 
@@ -61,7 +61,7 @@ class LetmejerkWebsite(BaseWebsite):
         if not setting_val:
             setting_val = '0'
         sort_index = int(setting_val)
-        path = self.sort_paths.get(sort_index, "/?sort=pop")
+        path = self.sort_paths.get(sort_index, "/hot")
         label = f"LetMeJerk - {self.sort_options[sort_index]}"
         return f"{self.BASE_URL}{path}", label
 
@@ -187,22 +187,18 @@ class LetmejerkWebsite(BaseWebsite):
             count += 1
 
         if count > 0:
-            self._add_next_page(url, count)
+            self._add_next_page(content)
         else:
             self.notify_error("No videos found on LetMeJerk")
 
         self.end_directory()
 
-    def _add_next_page(self, url, count):
-        p_match = re.search(r'[?&]p=(\d+)', url)
-        if p_match:
-            current_p = int(p_match.group(1))
-            next_p = current_p + 1
-            next_url = re.sub(r'p=\d+', f'p={next_p}', url)
-        else:
-            next_url = url + ('&p=2' if '?' in url else '?p=2')
-            next_p = 2
-        self.add_dir(f'[COLOR blue]Next Page ({next_p}) >>[/COLOR]', next_url, 2, self.icons.get('default'))
+    def _add_next_page(self, content):
+        match = re.search(r'<a\b[^>]*href="([^"]+)"[^>]*\brel="next"', content)
+        if match:
+            next_url = urllib.parse.urljoin(self.BASE_URL, match.group(1).replace('&amp;', '&'))
+            next_p = re.search(r'(\d+)$', next_url)
+            self.add_dir(f'[COLOR blue]Next Page ({next_p.group(1) if next_p else ">"}) >>[/COLOR]', next_url, 2, self.icons.get('default'))
 
     # ─── CATEGORIES ──────────────────────────────────────────────────────────
 

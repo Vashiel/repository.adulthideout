@@ -35,7 +35,7 @@ class JustFullPornWebsite(XopenloadWebsite):
         return items
 
     def _extract_next_page(self, page_html, current_url):
-        match = re.search(r'<link[^>]+rel=["\']next["\'][^>]+href=["\']([^"\']+)', page_html, re.I)
+        match = re.search(r'<link\b(?=[^>]*\brel=["\']next["\'])[^>]*\bhref=["\']([^"\']+)', page_html, re.I)
         return html.unescape(match.group(1)) if match else None
 
     def _extract_genres(self, page_html):

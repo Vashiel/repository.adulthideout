@@ -13,6 +13,7 @@ from resources.lib.base_website import BaseWebsite
 from resources.lib.host_links import extract_host_links
 from resources.lib.resolvers import resolver
 from resources.lib.stream_validation import is_stream_host_resolvable
+from resources.lib.wordpress_api_tube import API_SEARCH_PATH, add_api_search_results
 
 
 class BananaMovies(BaseWebsite):
@@ -20,7 +21,7 @@ class BananaMovies(BaseWebsite):
         super().__init__(
             name="bananamovies",
             base_url="https://bananamovies.org",
-            search_url="https://bananamovies.org/?s={}",
+            search_url="https://bananamovies.org" + API_SEARCH_PATH,
             addon_handle=addon_handle,
             addon=addon,
         )
@@ -120,6 +121,8 @@ class BananaMovies(BaseWebsite):
     def process_content(self, url):
         if not url or url == "BOOTSTRAP":
             url = self.base_url + "/"
+        if "/wp-json/" in url:
+            return add_api_search_results(self, url, self.make_request(url))
 
         context_menu = self._get_context_menu(url)
         self.add_dir("Search", "", 5, self.icons.get("search", self.icon), context_menu=context_menu)

@@ -48,7 +48,7 @@
     <setting type="action" label="30803" action="RunPlugin(plugin://plugin.video.adulthideout/?mode=1&amp;action=restore_all_websites)" />
     <setting id="hidden_websites" type="text" default="" visible="false" />
     <setting id="website_visibility_migrated" type="bool" default="false" visible="false" />
-    <setting id="atlas_unavailable_sites_migrated" type="bool" default="false" visible="false" />
+    <setting id="unavailable_sites_hidden_202612" type="bool" default="false" visible="false" />
     <setting id="recovered_websites_migrated" type="bool" default="false" visible="false" />
     <setting id="cloudflare_blocked_migrated_1025" type="bool" default="false" visible="false" />
     <setting id="cloudflare_blocked_migrated_1026_restored" type="bool" default="false" visible="false" />

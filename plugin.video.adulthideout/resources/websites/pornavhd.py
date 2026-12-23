@@ -128,17 +128,14 @@ class PornAVHD(BaseWebsite):
             for src in re.findall(r'<iframe\b[^>]*src=["\']([^"\']+)["\']', page or "", re.I)
             if resolver.resolver_key_for_embed(html.unescape(src).strip())
         ]
-        stream, headers, _ = resolver.resolve_first_working(
-            embeds,
-            referer=url,
-            headers=self._headers(url),
-            addon=self.addon,
-            site_priority=("recordplay",),
-        )
-        if stream:
-            return {"url": stream, "headers": headers or {}, "extension": "m3u8"}
+        for embed in embeds:
+            # The Core does not know this player and would only use up its six seconds first.
+            stream, headers = resolver.resolve(
+                embed, referer=url, headers=self._headers(url), addon=self.addon, use_core=False
+            )
+            if stream:
+                return {"url": stream, "headers": headers or {}, "extension": "m3u8"}
         return None
-
 
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)

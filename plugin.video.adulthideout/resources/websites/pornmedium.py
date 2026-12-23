@@ -26,7 +26,7 @@ class PornMedium(KVSTubeWebsite):
         super().__init__(
             name="pornmedium",
             base_url="https://pornmedium.com/",
-            search_url="https://pornmedium.com/search/{}",
+            search_url="https://pornmedium.com/search/{}/all",
             addon_handle=addon_handle,
             addon=addon,
         )
@@ -35,11 +35,7 @@ class PornMedium(KVSTubeWebsite):
         if page_num <= 1:
             return base_url
         parsed = urllib.parse.urlparse(base_url)
-        query = urllib.parse.parse_qs(parsed.query)
-        query["page"] = [str(page_num)]
-        return urllib.parse.urlunparse(
-            (parsed.scheme, parsed.netloc, parsed.path, parsed.params, urllib.parse.urlencode(query, doseq=True), parsed.fragment)
-        )
+        return urllib.parse.urlunparse(parsed._replace(path="{}/{}/".format(parsed.path.rstrip("/"), page_num)))
 
     def _is_top_listing(self, url):
         parsed = urllib.parse.urlparse(url or self.base_url)

@@ -34,7 +34,7 @@ class AllPornStream(BaseWebsite):
         super().__init__(
             name="allpornstream",
             base_url="https://allpornstream.com",
-            search_url="https://allpornstream.com/?q={}",
+            search_url="https://allpornstream.com/posts?search={}",
             addon_handle=addon_handle,
             addon=addon,
         )
@@ -200,7 +200,7 @@ class AllPornStream(BaseWebsite):
         items = []
         seen = set()
         for match in re.finditer(
-            r'<div[^>]+data-thumb-id="([^"]+)"[^>]+data-href="([^"]+)"[^>]+data-slug="([^"]+)"[^>]+data-title="([^"]+)"([\s\S]*?)(?=<div class="group relative flex h-full|\Z)',
+            r'<div[^>]+data-thumb-id="([^"]+)"[^>]+data-href="([^"]+)"[^>]+data-slug="([^"]+)"[^>]+data-title="([^"]+)"([\s\S]*?)(?=<div[^>]+data-thumb-id=|\Z)',
             page_html,
             re.IGNORECASE,
         ):

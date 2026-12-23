@@ -428,7 +428,8 @@ class RetroStreamNetworkWebsite(BaseWebsite):
 
         if not videos:
             watch_anchors = list(re.finditer(
-                r'<a\b[^>]*href=["\']([^"\']*?/\?watch=[^"\']+)["\'][^>]*>',
+                # Search results of retropornarchives and vintagehunterporn link "/<category>/<11 character id>".
+                r'<a\b[^>]*href=["\']([^"\']*?/\?(?:watch|viewkey)=[^"\']+|/[\w-]+/[\w-]{11}(?=["\'][^>]*>\s*(?:<div\b[^>]*>\s*)?<img))["\'][^>]*>',
                 content or "",
                 re.IGNORECASE,
             ))

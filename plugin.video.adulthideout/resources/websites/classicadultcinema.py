@@ -1,23 +1,20 @@
 # -*- coding: utf-8 -*-
 import base64
 import hashlib
+import hmac
 import html
 import json
 import re
-import urllib.error
+import time
 import urllib.parse
-import urllib.request
 
+import requests
 import xbmcgui
 import xbmcplugin
 
 from resources.lib.base_website import BaseWebsite
+from resources.lib.core_transport import bypass as direct_session
 from resources.lib.vendor.byse_crypto import cbc_decrypt, pkcs7_unpad
-
-try:
-    from resources.lib.resilient_http import fetch_text
-except ImportError:
-    fetch_text = None
 
 UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -45,22 +42,20 @@ class ClassicAdultCinema(BaseWebsite):
             addon=addon,
         )
 
+        self.session = requests.Session()
+        self.session.headers.update({"User-Agent": UA, "Accept-Language": "en-US,en;q=0.9"})
+
     def _get(self, url, referer=None, extra_headers=None):
-        headers = {
-            "User-Agent": UA,
-            "Referer": referer or (self.base_url + "/"),
-            "Accept-Language": "en-US,en;q=0.9",
-        }
+        # Kodi and Diagnostics route these page GETs through core_transport.
+        headers = {"Referer": referer or (self.base_url + "/")}
         if extra_headers:
             headers.update(extra_headers)
-        if fetch_text is not None:
-            return fetch_text(url, headers=headers, logger=self.logger, timeout=20) or ""
         try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=20) as resp:
-                return resp.read().decode("utf-8", "replace")
-        except Exception as exc:
-            self.logger.warning("[%s] GET failed for %s: %s", self.name, url, exc)
+            response = self.session.get(url, headers=headers, timeout=(4, 8))
+            response.raise_for_status()
+            return response.content.decode("utf-8", "replace")
+        except requests.RequestException as exc:
+            self.logger.warning("[%s] Page request failed: %s", self.name, type(exc).__name__)
             return ""
 
     @staticmethod
@@ -289,13 +284,89 @@ class ClassicAdultCinema(BaseWebsite):
         return json.loads(plaintext)
 
     @staticmethod
+    def _player_config(embed_html):
+        # StreamPlayer packs its session JSON behind a 12-byte prefix. Never eval page JS.
+        match = re.search(
+            r"""\b(?:const|let|var)\s+_p\s*=\s*\(function\b.*?\}\s*\)\s*\(\s*['"]([\w=-]+)['"]\s*\)""",
+            embed_html, re.S,
+        )
+        if not match:
+            return None
+        data = base64.urlsafe_b64decode(match.group(1) + "===")
+        config = json.loads(bytes(b ^ data[i % 12] for i, b in enumerate(data[12:])))
+        if not isinstance(config, dict) or not isinstance(config.get("t"), str) or not config["t"]:
+            raise ValueError("Invalid player configuration")
+        return config
+
+    @staticmethod
+    def _player_mac(seed, message):
+        return hmac.new(seed.encode("utf-8"), message.encode("utf-8"), hashlib.sha256)
+
+    def _metadata_key(self, payload, token, seed):
+        if not payload.get("_bk"):
+            return payload.get("_dk")
+        if not seed:
+            raise ValueError("Missing player session")
+        wrapped = base64.urlsafe_b64decode(payload["_bk"] + "===")
+        key = bytearray()
+        for offset in range(0, len(wrapped), 32):
+            block = self._player_mac(seed, f"gdp-blind:{offset // 32}:{token}").digest()
+            key.extend(a ^ b for a, b in zip(wrapped[offset:offset + 32], block))
+        return self._player_mac(seed, f"gdp-wrap:{key.decode('utf-8')}:{token}").hexdigest()
+
+    def _player_meta(self, embed_html, embed_url):
+        config = self._player_config(embed_html)
+        endpoint = PLAYER_ORIGIN + "/api/player/meta"
+        if config is not None:
+            # Use the player's HTTP mode for clients without a Service Worker.
+            token, seed = config["t"], config.get("s") or ""
+            if not isinstance(seed, str):
+                raise ValueError("Invalid player session")
+            headers = {"Origin": PLAYER_ORIGIN, "Referer": embed_url}
+            if seed:
+                ts = str(int(time.time()))
+                headers["X-GDP-TS"] = ts
+                headers["X-GDP-Proof"] = self._player_mac(seed, f"gdp-meta:{token}|{ts}|1").hexdigest()
+            response = self.session.post(
+                endpoint, json={"token": token, "direct": 1}, headers=headers,
+                timeout=(4, 8), allow_redirects=False,
+            )
+            if response.status_code != 200:
+                self.logger.warning("[%s] Player HTTP %s", self.name, response.status_code)
+                return None
+            payload = response.json()
+        else:
+            # Older embeds still use a plain _t token and the GET endpoint.
+            match = re.search(r"""(?:const|let|var)\s+_t\s*=\s*['"]([^'"]+)['"]""", embed_html)
+            if not match:
+                self.logger.warning("[%s] Unknown player format", self.name)
+                return None
+            token, seed = match.group(1), ""
+            raw = self._get(endpoint + "?token=" + urllib.parse.quote(token, safe=""),
+                            referer=embed_url, extra_headers={"Accept": "application/json"})
+            payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            return None
+        if payload.get("requireTurnstile"):
+            self.logger.warning("[%s] Player requires Turnstile verification", self.name)
+            return None
+        key = self._metadata_key(payload, token, seed)
+        if isinstance(key, str) and key and isinstance(payload.get("meta"), str):
+            return self._decrypt_meta(payload["meta"], key)
+        return None
+
+    @staticmethod
     def _quality_sort_key(label):
         m = re.search(r"(\d+)", str(label or ""))
         return int(m.group(1)) if m else 0
 
     def _select_stream_candidates(self, meta):
-        cf_urls = meta.get("cfStreamUrls") or {}
-        cf_fallbacks = meta.get("cfStreamFallbacks") or {}
+        cf_urls = meta.get("cfStreamUrls")
+        cf_fallbacks = meta.get("cfStreamFallbacks")
+        if not isinstance(cf_urls, dict):
+            cf_urls = {}
+        if not isinstance(cf_fallbacks, dict):
+            cf_fallbacks = {}
 
         quality_keys = sorted(
             set(list(cf_urls.keys()) + list(cf_fallbacks.keys())),
@@ -303,7 +374,7 @@ class ClassicAdultCinema(BaseWebsite):
             reverse=True,
         )
         default_q = meta.get("defaultQuality")
-        if default_q and default_q not in quality_keys:
+        if isinstance(default_q, str) and default_q not in quality_keys:
             quality_keys.append(default_q)
 
         candidates = []
@@ -323,8 +394,10 @@ class ClassicAdultCinema(BaseWebsite):
 
         for q in quality_keys:
             add_candidate(cf_urls.get(q))
-            for mirror in cf_fallbacks.get(q) or []:
-                add_candidate(mirror)
+            mirrors = cf_fallbacks.get(q)
+            if isinstance(mirrors, list):
+                for mirror in mirrors:
+                    add_candidate(mirror)
 
         add_candidate(meta.get("cfStreamUrl"))
         return candidates
@@ -332,23 +405,26 @@ class ClassicAdultCinema(BaseWebsite):
     def _pick_working_candidate(self, candidates):
         if not candidates:
             return None
-        if len(candidates) == 1:
-            return candidates[0]
         probe_headers = {
             "User-Agent": UA,
             "Referer": PLAYER_ORIGIN + "/",
-            "Range": "bytes=0-0",
+            "Range": "bytes=0-31",
         }
+        deadline = time.monotonic() + 8
         for candidate in candidates:
+            remaining = deadline - time.monotonic()
+            if remaining < 0.25:
+                break
             try:
-                req = urllib.request.Request(candidate, headers=probe_headers)
-                with urllib.request.urlopen(req, timeout=6) as resp:
-                    ct = (resp.headers.get("Content-Type") or "").lower()
-                    if resp.status in (200, 206) and ct.startswith("video/"):
+                with requests.get(candidate, headers=probe_headers, stream=True, timeout=min(3, remaining)) as resp:
+                    if resp.status_code not in (200, 206):
+                        continue
+                    prefix = next(resp.iter_content(32), b"")
+                    if prefix[4:8] in (b"ftyp", b"moov", b"mdat"):
                         return candidate
-            except Exception:
+            except (requests.RequestException, OSError):
                 continue
-        return candidates[0]
+        return None
 
     def resolve_recording_stream(self, url):
         page = self._get(url)
@@ -378,40 +454,18 @@ class ClassicAdultCinema(BaseWebsite):
                 return None
             embed_url = "{}/e/{}".format(PLAYER_ORIGIN, thumb_m.group(1))
 
-        embed_html = self._get(embed_url, referer=url)
-        if not embed_html:
-            return None
-
-        tok_m = re.search(r"(?:const|let|var)\s+_t\s*=\s*['\"]([^'\"]+)['\"]", embed_html)
-        if not tok_m:
-            return None
-
-        meta_api_url = "{}/api/player/meta?token={}".format(
-            PLAYER_ORIGIN,
-            urllib.parse.quote(tok_m.group(1), safe=""),
-        )
-        raw_meta = self._get(meta_api_url, referer=embed_url, extra_headers={"Accept": "application/json"})
-        if not raw_meta:
-            return None
-
+        # StreamPlayer binds its token to the issuing client. Core routes GETs
+        # but not POSTs, so both player calls must stay in the same session.
         try:
-            payload = json.loads(raw_meta)
-        except ValueError:
+            with direct_session():
+                embed_html = self._get(embed_url, referer=url)
+                if not embed_html:
+                    return None
+                meta = self._player_meta(embed_html, embed_url)
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            self.logger.warning("[%s] Player metadata failed: %s", self.name, type(exc).__name__)
             return None
-
-        if payload.get("requireTurnstile"):
-            self.logger.warning("[%s] Player requires Turnstile verification", self.name)
-            return None
-
-        dk = payload.get("_dk")
-        enc_meta = payload.get("meta")
-        if not dk or not enc_meta:
-            return None
-
-        try:
-            meta = self._decrypt_meta(enc_meta, dk)
-        except Exception as exc:
-            self.logger.warning("[%s] Failed to decrypt player metadata: %s", self.name, exc)
+        if not isinstance(meta, dict):
             return None
 
         candidates = self._select_stream_candidates(meta)

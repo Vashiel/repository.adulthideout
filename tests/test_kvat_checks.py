@@ -72,6 +72,10 @@ with patch.object(core, "probe_thumbnail", return_value={"status": "loaded"}) as
     result = core.check_thumbnails([""] * 4 + [real[4]] + [""] * 5)
     assert result["check"]["status"] == "WARNING" and result["placeholders"] == 9, result
     assert core.check_thumbnails(["https://x/blank.gif"] * 10)["check"]["status"] == "WARNING"
+    # hdporn92's search showed the logo for 11 of 24 videos and passed.
+    assert core.check_thumbnails([""] * 11 + real)["check"]["status"] == "WARNING"
+    assert core.check_thumbnails([""] * 3 + real[3:])["check"]["status"] == "WARNING"
+    assert core.check_thumbnails([""] * 2 + real[2:], verify=False)["check"]["status"] == "PASS"
     assert core.check_thumbnails(["https://cdn.x/same.jpg"] * 8 + real[:2])["check"]["status"] == "WARNING"
     assert core.check_thumbnails(real, verify=False)["status"] == "present"
     probe.assert_not_called()
@@ -147,6 +151,11 @@ with patch.object(core.urllib.request, "urlopen", return_value=BytesIO(webp)) as
     assert opener.call_args.args[0].full_url == proxied
 assert core.check_core_search("cumlouder", "core generic")["status"] == "SKIPPED"
 assert core.check_core_search("pervclips", "core generic")["status"] == "SKIPPED"
+# Diagnostics must skip exactly the sites Global Search leaves out.
+import ast, os, re
+global_search = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "plugin.video.adulthideout", "resources", "lib", "global_search.py"), encoding="utf-8").read()
+disabled = re.search(r"_DISABLED_SEARCH_SOURCES = frozenset\((\(.*?\))\)", global_search, re.S).group(1)
+assert set(ast.literal_eval(disabled)) == core.SEARCH_DISABLED
 assert core.check_core_search("example", "python")["status"] == "SKIPPED"
 
 # urllib3 puts a relative request URL in the exception, including any signed query.
@@ -532,6 +541,134 @@ with patch.object(core.xbmc, "Monitor", return_value=monitor), \
     assert batch[0]["status"] == "TIMEOUT" and directory.call_count == 2, batch
     domain.assert_not_called()
 print("folder limits and expired calls ok")
+
+# Page 2, the search inside a website and short lists: what users had to find by hand (2026-12-21).
+def video_items(numbers, image="https://cdn.x/{}.jpg"):
+    return [{"file": "plugin://plugin.video.adulthideout/?mode=4&url=https%3A%2F%2Fx%2F{0}&name=v{0}".format(n),
+             "filetype": "file", "label": "", "thumbnail": image.format(n)} for n in numbers]
+
+
+assert core.check_video_count(1)["status"] == "WARNING"  # allpornstream
+assert core.check_video_count(7)["status"] == "WARNING"  # heavyfetish
+assert core.check_video_count(10)["status"] == "PASS"  # latestleaks really has ten
+
+folder = lambda label, url: {"filetype": "directory", "label": label, "file": url}
+assert core.next_page_url([folder("All Tags >>", "tags"), folder("[COLOR blue]Next Page[/COLOR] >>>>", "n")]) == "n"
+assert core.next_page_url([folder("Page 2 >>", "p"), folder("Search", "s")]) == "p"
+assert core.next_page_url([folder("Search", "s")] + video_items([1])) == ""
+
+first = core.entry_pages(video_items(range(20)))
+def page_two(result):
+    with patch.object(core, "get_directory", **result) as directory:
+        check = core.check_next_page("plugin://next", first)
+        directory.assert_called_once_with("plugin://next")
+        return check
+assert page_two({"return_value": video_items(range(20, 40))})["status"] == "PASS"
+assert page_two({"return_value": video_items(range(10, 30))})["status"] == "PASS"  # a repeated featured block
+# Same videos under changed titles are still the same videos.
+renamed = [dict(item, file=item["file"] + "x") for item in video_items(range(20))]
+assert page_two({"return_value": renamed})["status"] == "WARNING"
+assert page_two({"return_value": [folder("Search", "s")]})["status"] == "WARNING"
+assert page_two({"side_effect": RuntimeError("HTTP 500 at https://x/secret")}) == \
+    {"status": "WARNING", "detail": "page 2 failed: HTTP 500 at https://x/<redacted>"}
+assert core.check_next_page("", first)["status"] == "SKIPPED"
+
+# Sites that list albums (erome, hentai2w): the folders count, not the one video inside the first of them.
+albums = [folder("Album {}".format(n), "plugin://x/?mode=2&url=a{}".format(n)) for n in range(30)]
+with patch.object(core, "get_directory", return_value=[folder("Search", "s")] + albums[15:]):
+    assert core.check_next_page("n", core.entry_pages(albums[:15]), albums=True)["status"] == "PASS"
+    assert core.check_next_page("n", core.entry_pages(albums[15:]), albums=True)["status"] == "WARNING"
+    # A site with videos on page 1 and only menus on page 2 is broken.
+    assert core.check_next_page("n", first)["status"] == "WARNING"
+assert core.check_video_count(3, albums=True)["status"] == "PASS"
+
+
+class SearchSite:
+    """Adds its items the way a module does, one answer per search word."""
+    icon = "/addon/resources/logos/x.png"
+
+    def __init__(self, **answers):
+        self.answers = answers
+        self.asked = []
+
+    def search(self, query):
+        self.asked.append(query)
+        answer = self.answers.get(query, [])
+        if isinstance(answer, Exception):
+            raise answer
+        for item in answer:
+            art = types.SimpleNamespace(getLabel=lambda: "", getArt=lambda _kind, item=item: item["thumbnail"])
+            xbmcplugin.addDirectoryItem(handle=-1, url=item["file"], listitem=art, isFolder=False)
+        xbmcplugin.endOfDirectory(-1)
+
+
+def site_search(site, name="example"):
+    with patch.object(core, "load_website_instance", return_value=site), \
+            patch.object(core, "probe_thumbnail", return_value={"status": "loaded"}):
+        return core.check_site_search(name, first, getattr(site, "icon", ""))
+
+
+xbmcplugin.endOfDirectory = lambda *a, **k: calls.append("end")
+core.xbmcplugin.__dict__.pop("_kvat_routed", None)
+core._install_routing()
+found = site_search(SearchSite(sex=video_items(range(50, 70))))
+assert found["status"] == "PASS" and found["detail"].startswith("20 results for 'sex'"), found
+# porcore: "sex" gives the start page, another word does not.
+second_word = SearchSite(sex=video_items(range(20)), blonde=video_items(range(50, 70)))
+assert site_search(second_word)["status"] == "PASS" and second_word.asked == ["sex", "blonde"]
+no_images = site_search(SearchSite(sex=video_items(range(50, 70), image=SearchSite.icon)))  # watchpornx, hdporn92
+assert no_images["status"] == "WARNING" and "20 of 20 thumbnails" in no_images["detail"], no_images
+broken = site_search(SearchSite(sex=ValueError("bad page")))  # mangoporn, pandamovies
+assert broken["status"] == "WARNING" and "bad page" in broken["detail"], broken
+ignored = site_search(SearchSite(sex=video_items(range(20)), blonde=video_items(range(20))))
+assert ignored["status"] == "WARNING" and "start page" in ignored["detail"], ignored
+assert site_search(object())["status"] == "SKIPPED"
+assert site_search(SearchSite(), "cumlouder")["status"] == site_search(SearchSite(), "pornmz")["status"] == "SKIPPED"
+
+# Slow sites skip the two extra checks instead of running into the time limit.
+core._SITE_BUDGET.deadline, core._SITE_BUDGET.stop = core.time.monotonic() + 5, threading.Event()
+try:
+    with patch.object(core, "get_directory") as directory:
+        assert core.check_next_page("plugin://next", first) == {"status": "SKIPPED", "detail": "no time left"}
+        directory.assert_not_called()
+    late = SearchSite(sex=video_items(range(50, 70)))
+    assert site_search(late)["status"] == "SKIPPED" and late.asked == []
+    # Time for one word only: no hits yet is not a finding.
+    with patch.object(core, "_time_for_extra_checks", side_effect=[True, False]):
+        slow = SearchSite()
+        assert site_search(slow) == {"status": "SKIPPED", "detail": "no time left"} and slow.asked == ["sex"]
+finally:
+    del core._SITE_BUDGET.deadline, core._SITE_BUDGET.stop
+
+# An extra check that runs into the limit must not cost the site its result, neither when it
+# notices the limit itself nor when it hangs and the watchdog reports the site.
+def past_the_limit(*_args):
+    core._SITE_BUDGET.deadline = 0
+    core._check_budget()
+
+
+hanging = threading.Event()
+for stuck, limit in ((past_the_limit, 90), (lambda *_args: hanging.wait(5) and mk("PASS", "too late"), 0.3)):
+    with patch.object(core.xbmc, "Monitor", return_value=monitor), \
+            patch.object(core, "get_directory", return_value=sample_items), \
+            patch.object(core, "probe_thumbnail", return_value={"status": "loaded"}), \
+            patch.object(core, "module_start_url", return_value="https://example.org/"), \
+            patch.object(core, "load_website_instance", return_value=None), \
+            patch.object(core, "_core_transport", return_value=None), \
+            patch.object(core, "resolve_and_probe_stream", return_value={"status": "PASS"}), \
+            patch.object(core, "check_core_search", return_value=mk("PASS", "ok")), \
+            patch.object(core, "check_next_page", return_value=mk("PASS", "ok")), \
+            patch.object(core, "check_site_search", side_effect=stuck), \
+            patch.object(core, "SITE_TIMEOUT", limit):
+        batch, stopped = core.run_parallel(["example", "other"], "smart")
+        if limit < 1:
+            hanging.set()
+    for kept in batch:
+        assert kept["error"] == "buttons: missing: Search (shown: Next)" and not stopped, (kept, stopped)
+        assert kept["checks"]["next_page"]["status"] == "PASS", kept
+        assert kept["checks"]["site_search"] == {"status": "SKIPPED", "detail": "no time left"}, kept
+        assert kept["elapsed_seconds"] is not None and kept["finished_at"], kept
+print("page 2, site search and short lists ok")
 
 # The script reads health only once and a quiet check must not open the progress dialog.
 app_spec = importlib.util.spec_from_file_location("kvat_app", os.path.join(os.path.dirname(spec.origin), "app.py"))

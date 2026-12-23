@@ -145,6 +145,8 @@ class JizzBerry(BaseWebsite):
                 thumb_match = re.search(r'\s{}=["\']([^"\']+)["\']'.format(attr), img_tag, re.IGNORECASE)
                 if thumb_match:
                     thumb = self._absolute(thumb_match.group(1), video_url)
+                    # New videos link a random frame (3.jpg) the image host does not have; 1.jpg always exists.
+                    thumb = re.sub(r"(/videos_screenshots/.+/)\d+\.jpg$", r"\g<1>1.jpg", thumb)
                     break
             if thumb.startswith("data:image/"):
                 thumb = self.icon

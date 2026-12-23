@@ -11,6 +11,7 @@ import xbmcplugin
 
 from resources.lib.base_website import BaseWebsite
 from resources.lib.resolvers import javhdporn_resolver
+from resources.lib.thumb_proxy import build_stream_url
 
 try:
     current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -245,6 +246,8 @@ class JavhdpornWebsite(BaseWebsite):
             self.add_link(item["title"], item["url"], 4, item["thumb"], self.fanart, info_labels=item["info"])
 
         next_page = self._extract_next_page(html_content)
+        if next_page == self.base_url + "page/2/":  # redirects to the start page; the category goes on
+            next_page = self.base_url + "v3/category/censored/page/2/"
         if next_page and next_page != url:
             self.add_dir("Next Page", next_page, 2, self.icons.get("default", self.icon))
 
@@ -264,11 +267,16 @@ class JavhdpornWebsite(BaseWebsite):
         try:
             stream_url, headers = javhdporn_resolver.resolve(url, referer=self.base_url)
         except Exception as exc:
-            self.logger.error("[JavHDPorn] Download resolve failed for %s: %s", url, exc)
+            self.logger.error("[JavHDPorn] Stream resolve failed for %s: %s", url, exc)
             return None
         if not stream_url:
             return None
         is_hls = ".m3u8" in stream_url.lower()
+        if is_hls:
+            # The Core's stream relay rewrites the playlist and fetches its AES-128 keys and
+            # segments with these headers; the stream server refuses Python itself (HTTP 403).
+            stream_url = build_stream_url(stream_url, referer=(headers or {}).get("Referer") or self.base_url)
+            headers = {}
         return {
             "url": stream_url,
             "headers": headers or {},
@@ -277,23 +285,14 @@ class JavhdpornWebsite(BaseWebsite):
         }
 
     def play_video(self, url):
-        try:
-            stream_url, headers = javhdporn_resolver.resolve(url, referer=self.base_url)
-        except Exception as exc:
-            self.logger.error("[JavHDPorn] Playback resolve failed for %s: %s", url, exc)
+        resolved = self.resolve_recording_stream(url)
+        if not resolved:
             self.notify_error("JavHDPorn: Could not resolve video stream")
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
-            
-        # The Core's stream relay rewrites the playlist and fetches its AES-128 keys and
-        # segments with these headers. Kodi then only sees plain localhost URLs, which also
-        # keeps the stream testable (".../stream/playlist.m3u8") instead of a temp file path.
-        if stream_url and ".m3u8" in stream_url:
-            from resources.lib.thumb_proxy import build_stream_url
-            stream_url = build_stream_url(stream_url, referer=headers.get("Referer") or self.base_url)
-            headers = {}
 
-        header_string = urllib.parse.urlencode(headers)
+        stream_url = resolved["url"]
+        header_string = urllib.parse.urlencode(resolved["headers"])
         list_item = xbmcgui.ListItem(path=stream_url + ("|" + header_string if header_string else ""))
 
         list_item.setProperty("IsPlayable", "true")

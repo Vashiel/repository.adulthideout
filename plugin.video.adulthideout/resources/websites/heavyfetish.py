@@ -35,10 +35,11 @@ class HeavyFetish(BaseWebsite):
     BASE_URL = "https://heavyfetish.com/"
     SEARCH_URL = "https://heavyfetish.com/search/{}/"
     
-    RE_VIDEO = re.compile(r'<a[^>]+href="(https://heavyfetish\.com/videos/\d+/[^"]+)"[^>]+title="([^"]+)"')
+    RE_VIDEO = re.compile(r'<a[^>]+href="(https://heavyfetish\.com/videos/(?:\d+/)?[^"/]+/?)"[^>]+title="([^"]+)"')
     RE_THUMB = re.compile(r'https://heavyfetish\.com/contents/videos_screenshots/\d+/\d+/\d+x\d+/\d+\.jpg')
     RE_DURATION = re.compile(r'<div class="duration">([^<]+)</div>')
-    RE_NEXT_PAGE = re.compile(r'<li class="next">\s*<a href="([^"]+)"', re.IGNORECASE)
+    # Search pages link "#search" and carry the page number in data-parameters.
+    RE_NEXT_PAGE = re.compile(r'<li class="next">\s*<a href="([^"]+)"(?:[^>]*data-parameters="[^"]*from_albums:(\d+))?', re.IGNORECASE)
     RE_CAT = re.compile(r'<a class="item"\s+href="(https://heavyfetish\.com/categories/[^"]+/)"\s+title="([^"]+)"[^>]*>.*?<img[^>]+src="([^"]+)"', re.DOTALL)
     
     def __init__(self, addon_handle, addon=None):
@@ -86,7 +87,7 @@ class HeavyFetish(BaseWebsite):
         matches = list(self.RE_VIDEO.finditer(html))
 
         seen_urls = set()
-        for video_match in matches:
+        for index, video_match in enumerate(matches):
             video_url = video_match.group(1)
             title = video_match.group(2).strip()
             
@@ -94,9 +95,8 @@ class HeavyFetish(BaseWebsite):
                 continue
             seen_urls.add(video_url)
             
-            start = max(0, video_match.start() - 500)
-            end = min(len(html), video_match.end() + 500)
-            context = html[start:end]
+            end = matches[index + 1].start() if index + 1 < len(matches) else len(html)
+            context = html[video_match.start():end]
             
             thumb = ""
             thumb_match = self.RE_THUMB.search(context)
@@ -113,10 +113,12 @@ class HeavyFetish(BaseWebsite):
         
         next_match = self.RE_NEXT_PAGE.search(html)
         if next_match:
-            next_url = next_match.group(1)
-            if not next_url.startswith('http'):
-                next_url = urllib.parse.urljoin(self.BASE_URL, next_url)
-            next_html = self.make_request(next_url)
+            # The theme breaks the address over several lines.
+            next_url = re.sub(r"\s+", "", next_match.group(1)).replace("&amp;", "&")
+            if next_match.group(2):
+                next_url = "{0}?from_videos={1}&from_albums={1}".format(url.split("?")[0], next_match.group(2))
+            next_url = urllib.parse.urljoin(self.BASE_URL, next_url)
+            next_html = None if "#" in next_url else self.make_request(next_url)
             if next_html and self.RE_VIDEO.search(next_html):
                 self.add_dir("[COLOR green]Next Page >>[/COLOR]", next_url, 2, self.icons['default'])
             else:

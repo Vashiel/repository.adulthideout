@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import html
 import base64
+import json
 import os
 import re
 import urllib.parse
@@ -10,6 +11,30 @@ import xbmcgui
 import xbmcplugin
 
 from resources.lib.base_website import BaseWebsite
+
+
+API_SEARCH_PATH = "/wp-json/wp/v2/posts?per_page=24&page=1&search={}"
+
+
+def meta_poster(post):
+    # watchpornx, mangoporn and pandamovies keep the poster in the post's meta (their spelling).
+    meta = post.get("meta")
+    return (meta.get("featued_image_url") or meta.get("poster_source_url") or "") if isinstance(meta, dict) else ""
+
+
+def add_api_search_results(site, url, body):
+    """List one page of API_SEARCH_PATH for a site whose own search page only answers browsers."""
+    posts = json.loads(body or "[]")
+    for post in posts:
+        title = html.unescape(post["title"]["rendered"])
+        site.add_link(title, post["link"], 4, meta_poster(post) or site.icon, site.fanart,
+                      info_labels={"title": title, "plot": title})
+    if len(posts) == 24:
+        next_url = re.sub(r"(&page=)(\d+)", lambda m: m.group(1) + str(int(m.group(2)) + 1), url)
+        site.add_dir("Next Page", next_url, 2, site.icons.get("default", site.icon))
+    if not posts:
+        site.notify_error("Nothing found")
+    site.end_directory("videos")
 
 
 class WordPressApiTube(BaseWebsite):
@@ -116,7 +141,8 @@ class WordPressApiTube(BaseWebsite):
     def _thumbnail(self, post):
         media = ((post.get("_embedded") or {}).get("wp:featuredmedia") or [])
         if not media:
-            return self.icon
+            poster = meta_poster(post)
+            return self._absolute(poster) if poster else self.icon
         item = media[0] or {}
         sizes = ((item.get("media_details") or {}).get("sizes") or {})
         for key in ("medium_large", "large", "medium", "post-thumbnail"):
@@ -227,9 +253,13 @@ class WordPressApiTube(BaseWebsite):
 
         if isinstance(posts, list) and any(not item.get("thumb") or item["thumb"] == self.icon for item in items):
             # Some sites expose artwork only in the HTML, not featured-media metadata.
-            html_items, _ = self._html_video_items(url, page)
+            html_items, html_next = self._html_video_items(url, page)
             artwork = {item["url"].rstrip("/"): item["thumb"] for item in html_items
                        if item.get("thumb") and item["thumb"] != self.icon}
+            api_has_artwork = any(item.get("thumb") and item["thumb"] != self.icon for item in items)
+            if artwork and not api_has_artwork:
+                # Page and API differ in page size and in search order, so a match would leave gaps: list the page.
+                return html_items, html_next
             for item in items:
                 if not item.get("thumb") or item["thumb"] == self.icon:
                     item["thumb"] = artwork.get(item["url"].rstrip("/"), item.get("thumb"))

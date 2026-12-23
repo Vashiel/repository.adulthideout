@@ -10,6 +10,7 @@ import xbmcplugin
 from resources.lib.base_website import BaseWebsite
 from resources.lib.host_links import extract_host_links
 from resources.lib.resolvers import resolver
+from resources.lib.wordpress_api_tube import API_SEARCH_PATH, add_api_search_results
 
 
 class SpeedpornWebsite(BaseWebsite):
@@ -26,7 +27,7 @@ class SpeedpornWebsite(BaseWebsite):
         super().__init__(
             name="speedporn",
             base_url="https://speedporn.net",
-            search_url="https://speedporn.net/?s={}",
+            search_url="https://speedporn.net" + API_SEARCH_PATH,
             addon_handle=addon_handle,
             addon=addon,
         )
@@ -152,6 +153,8 @@ class SpeedpornWebsite(BaseWebsite):
     def process_content(self, url, page=1):
         if not url or url == "BOOTSTRAP":
             url, _ = self.get_start_url_and_label()
+        if "/wp-json/" in url:
+            return add_api_search_results(self, url, self._make_request(url))
 
         if "?s=" not in url:
             self.add_dir("Search", "", 5, self.icons.get("search", self.icon))

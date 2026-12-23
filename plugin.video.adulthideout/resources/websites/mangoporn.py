@@ -16,6 +16,7 @@ from resources.lib.proxy_utils import PlaybackGuard, ProxyController
 from resources.lib.resilient_http import fetch_text
 from resources.lib.resolvers import resolver
 from resources.lib.playback_preferences import order_quality_variants
+from resources.lib.wordpress_api_tube import WordPressApiTube
 
 
 class MangoPorn(BaseWebsite):
@@ -99,6 +100,9 @@ class MangoPorn(BaseWebsite):
     def process_content(self, url, page=1):
         if not url or url == "BOOTSTRAP":
             url, _ = self.get_start_url_and_label()
+        if "/?s=" in url:
+            # The search page only answers browsers; the site's public WordPress API lists the same films.
+            return WordPressApiTube(self.name, self.label, self.base_url, self.addon_handle, self.addon).process_content(url, page)
         content = self._get(self.get_page_url(url, page))
         if not content:
             self.notify_error("Could not load MangoPorn")

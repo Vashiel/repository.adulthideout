@@ -548,8 +548,8 @@ class ArchivebateWebsite(BaseWebsite):
     def search(self, query):
         if not query:
             return
-        target = "{}/?search={}".format(self.base_url, urllib.parse.quote_plus(query.strip()))
-        self.process_content(target)
+        # The site searches its profiles; "/?search=" just shows the start page.
+        self._search_profiles(query.strip())
 
     def play_video(self, url):
         html_text = self._make_request(url)

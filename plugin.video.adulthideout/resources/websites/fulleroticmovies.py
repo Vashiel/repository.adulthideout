@@ -255,6 +255,8 @@ class FullEroticMovies(BaseWebsite):
             content = self._get(url, referer=self.base_url)
         if not content:
             return None
+        if re.search(r"\bgenerate_mp4\s*\(", content, re.IGNORECASE):
+            return self._resolve_player_api_stream(url, content)  # the page's own links only answer "error"
         sources = []
         for field in ("video_url", "video_alt_url"):
             match = re.search(r'\b{}\s*:\s*["\']([^"\']+)["\']'.format(field), content, re.IGNORECASE)
@@ -400,11 +402,7 @@ class FullEroticMovies(BaseWebsite):
 
     def play_video(self, url):
         content = self._get(url, referer=self.base_url)
-        has_player_api = bool(re.search(r"\bgenerate_mp4\s*\(", content or "", re.IGNORECASE))
-        if has_player_api:
-            resolved = self._resolve_player_api_stream(url, content)
-        else:
-            resolved = self.resolve_recording_stream(url, content)
+        resolved = self.resolve_recording_stream(url, content)
         if not resolved:
             self.notify_error("Could not resolve Full Erotic Movies stream")
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())

@@ -11,7 +11,7 @@ class BdsmstreakWebsite(BaseWebsite):
         super().__init__(
             name="bdsmstreak",
             base_url="https://bdsmstreak.com",
-            search_url="https://bdsmstreak.com/search?search={}",
+            search_url="https://bdsmstreak.com/search?q={}",
             addon_handle=addon_handle,
             addon=addon
         )

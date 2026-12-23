@@ -646,6 +646,26 @@
    }
   }
  },
+ "myclassicp": {
+  "profile": {
+   "item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)",
+   "fields": {
+    "url": [
+     "href=[\"']([^\"']+)[\"']"
+    ],
+    "title": [
+     "class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+    ]
+   }
+  }
+ },
  "netfapx": {
   "profile": {
    "item": "<article\\b[^>]*class=(?:[\"'][^\"']*\\bpinbox\\b[^\"']*[\"']|pinbox\\b)[^>]*>([\\s\\S]*?)</article>",
@@ -941,6 +961,26 @@
    }
   }
  },
+ "retroporngallery": {
+  "profile": {
+   "item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)",
+   "fields": {
+    "url": [
+     "href=[\"']([^\"']+)[\"']"
+    ],
+    "title": [
+     "class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+    ]
+   }
+  }
+ },
  "sexvid": {
   "profile": {
    "item": "(<a\\b[^>]*href=\"(?:https://(?:[a-z0-9-]+\\.)?sexvid\\.xxx|https://(?:www\\.)?sexvid1\\.com)?/[a-z0-9-]+\\.html\"[^>]*>[\\s\\S]{0,3000}?</a>)",
@@ -1050,6 +1090,26 @@
  "veporn": {
   "profile": {
    "item": "<a\\b[^>]*class=\"[^\"]*\\bgroup\\s+block\\b[^\"]*\"[^>]*href=\"(?P<url>[^\"]+)\"[^>]*>(?:(?!</a>).)*?<img\\b[^>]*alt=\"(?P<title>[^\"]+)\"[^>]*src=\"(?P<thumb>[^\"]+)\"[^>]*>(?:(?!</a>).)*?<span\\b[^>]*>(?P<duration>\\d{1,2}:\\d{2}(?::\\d{2})?)</span>"
+  }
+ },
+ "vintageworldp": {
+  "profile": {
+   "item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)",
+   "fields": {
+    "url": [
+     "href=[\"']([^\"']+)[\"']"
+    ],
+    "title": [
+     "class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+     "<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+    ],
+    "duration": [
+     "<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+    ]
+   }
   }
  },
  "vjav": {},
@@ -1181,6 +1241,22 @@
     ],
     "thumb": [
      "\"source_url\":\"([^\"]+)\""
+    ]
+   }
+  }
+ },
+ "yourdailypornvideos": {
+  "profile": {
+   "item": "<div class=\"thumb-wrap\">\\s*<a\\b[^>]*>\\s*<img\\b[^>]*>",
+   "fields": {
+    "url": [
+     "<a\\b[^>]*\\bhref=\"([^\"]+)\""
+    ],
+    "title": [
+     "<a\\b[^>]*\\btitle=\"([^\"]+)\""
+    ],
+    "thumb": [
+     "<img\\b[^>]*\\bsrc=\"([^\"]+)\""
     ]
    }
   }

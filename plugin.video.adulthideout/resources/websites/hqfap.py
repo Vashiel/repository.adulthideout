@@ -102,6 +102,7 @@ class HQFap(PlayTubeWebsite):
                 upstream_headers=resolved.get("headers") or {},
                 session=self.session,
                 probe_size=True,
+                include_origin=False,  # the video host answers HTTP 400 to an Origin header
             )
             play_url = controller.start()
             PlaybackGuard(xbmc.Player(), xbmc.Monitor(), play_url, controller).start()

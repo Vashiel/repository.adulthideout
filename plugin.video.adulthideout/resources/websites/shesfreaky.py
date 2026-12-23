@@ -121,7 +121,7 @@ class ShesFreaky(BaseWebsite):
     def _extract_videos(self, html_content):
         videos = []
         seen = set()
-        blocks = re.split(r'(?=<div\b[^>]+class=["\'][^"\']*\bitem\b)', html_content or "", flags=re.IGNORECASE)
+        blocks = re.split(r'(?=<div\b[^>]+class=["\'][^"\']*\b(?:item|video-card)\b)', html_content or "", flags=re.IGNORECASE)
         for block in blocks:
             href_match = re.search(r'<a\b[^>]+href=["\']([^"\']*/video/[^"\']+\.html)["\']', block, re.IGNORECASE)
             if not href_match:
@@ -132,6 +132,8 @@ class ShesFreaky(BaseWebsite):
             seen.add(video_url)
 
             title_match = re.search(r'<div\b[^>]+class=["\']item-title["\'][^>]*>\s*<a[^>]*>([\s\S]*?)</a>', block, re.IGNORECASE)
+            if not title_match:
+                title_match = re.search(r'<a\b[^>]+href=["\'][^"\']*/video/[^"\']+\.html["\'][^>]*>([^<]*\w[^<]*)</a>', block, re.IGNORECASE)
             title = self._clean(title_match.group(1) if title_match else "")
             if not title:
                 slug = urllib.parse.urlparse(video_url).path.rsplit("/", 1)[-1]
@@ -147,6 +149,7 @@ class ShesFreaky(BaseWebsite):
                     break
 
             duration_match = re.search(r'<span\b[^>]+class=["\']thumb-length["\'][^>]*>([\s\S]*?)</span>', block, re.IGNORECASE)
+            duration_match = duration_match or re.search(r">\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*</div>", block)
             duration = self._clean(duration_match.group(1)) if duration_match else ""
             seconds = self.convert_duration(duration)
             label = "{} [COLOR lime]({})[/COLOR]".format(title, duration) if duration else title

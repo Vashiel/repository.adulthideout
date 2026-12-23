@@ -180,7 +180,6 @@ class HentaiCosplay(BaseWebsite):
     def process_content(self, url, page=1):
         url = self.base_url if not url or url == "BOOTSTRAP" else url
         if self.is_primary_listing_url(url):
-            self.add_dir("Search", "", 5, self.icons.get("search", self.icon))
             self.add_dir("Categories", "CATEGORIES", 8, self.icons.get("categories", self.icon))
 
         target_url = url

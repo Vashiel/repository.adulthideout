@@ -76,7 +76,7 @@ class FreePornSex(BaseWebsite):
             self.add_link(title, item_url, 4, thumb, self.fanart, info_labels={"title": title, "plot": title})
         next_match = re.search(r'<a\b[^>]*href=["\']([^"\']+/page/\d+/)["\'][^>]*>(?:\s*Next|[\s\S]*?fa-angle-right)', content or "", re.I)
         if not next_match:
-            next_match = re.search(r'<link\b[^>]*rel=["\']next["\'][^>]*href=["\']([^"\']+/page/\d+/)["\']', content or "", re.I)
+            next_match = re.search(r'<link\b(?=[^>]*\brel=["\']next["\'])[^>]*\bhref=["\']([^"\']+/page/\d+/)["\']', content or "", re.I)
         if not next_match:
             parsed = urllib.parse.urlparse(url)
             current_match = re.search(r'/page/(\d+)/?$', parsed.path)

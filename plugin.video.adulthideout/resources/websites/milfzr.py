@@ -17,7 +17,7 @@ from resources.lib.resilient_http import fetch_text
 
 class Milfzr(BaseWebsite):
     def __init__(self, addon_handle, addon=None):
-        super().__init__("milfzr", "https://milfzr.com/", "https://milfzr.com/?s={}", addon_handle, addon)
+        super().__init__("milfzr", "https://milfzr.com/", "https://milfzr.com/search?s={}", addon_handle, addon)
         self.label = "Milfzr"
         self.session = requests.Session()
         self.ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
@@ -54,16 +54,8 @@ class Milfzr(BaseWebsite):
         if page_num <= 1:
             return base_url
         parsed = urllib.parse.urlparse(base_url)
-        if parsed.query:
-            # Query parameter paging, e.g. ?s=milf&paged=2
-            query_dict = urllib.parse.parse_qs(parsed.query)
-            query_dict['paged'] = [str(page_num)]
-            new_query = urllib.parse.urlencode(query_dict, doseq=True)
-            return urllib.parse.urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, new_query, parsed.fragment))
-        else:
-            # Path paging, e.g. /page/2/
-            path = re.sub(r"/page/\d+/?$", "/", parsed.path).rstrip("/") + "/page/{}/".format(page_num)
-            return urllib.parse.urlunparse((parsed.scheme, parsed.netloc, path, parsed.params, parsed.query, parsed.fragment))
+        query = dict(urllib.parse.parse_qsl(parsed.query), page=page_num)
+        return urllib.parse.urlunparse(parsed._replace(query=urllib.parse.urlencode(query)))
 
     def _items(self, content):
         items, seen = [], set()

@@ -17,7 +17,7 @@ from resources.lib.resilient_http import fetch_text
 
 class TokyoMotion(BaseWebsite):
     def __init__(self, addon_handle, addon=None):
-        super().__init__("tokyomotion", "https://www.tokyomotion.net/", "https://www.tokyomotion.net/search", addon_handle, addon)
+        super().__init__("tokyomotion", "https://www.tokyomotion.net/", "https://www.tokyomotion.net/search?search_query={}&search_type=videos", addon_handle, addon)
         self.label = "TokyoMotion"
         self.icon = os.path.join(self.addon.getAddonInfo("path"), "resources", "logos", "tokyomotion.png")
         self.icons["default"] = self.icon
@@ -167,7 +167,7 @@ class TokyoMotion(BaseWebsite):
 
     def search(self, query):
         if query:
-            search_url = "{}search?search_query={}".format(self.base_url, urllib.parse.quote_plus(query.strip()))
+            search_url = self.search_url.format(urllib.parse.quote_plus(query.strip()))
             self.process_content(search_url)
 
     def resolve_recording_stream(self, url):

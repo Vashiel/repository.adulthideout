@@ -26,7 +26,17 @@ except ImportError:
     from json_store import write_json_atomic
 
 _THREAD_LOCAL = threading.local()
-_DISABLED_SEARCH_SOURCES = frozenset(("cumlouder", "pervclips"))
+_DISABLED_SEARCH_SOURCES = frozenset((
+    "cumlouder", "pervclips",
+    # The Cloudflare check takes longer than a global search; the search inside the site works.
+    "latestleaks", "vintageworldp",
+    # Same films as watchpornx, which stays; the search inside the sites works.
+    "mangoporn", "pandamovies",
+    # These sites have no video search any more; every search shows the newest videos.
+    "hentaicosplay", "taxi69",
+    # Dead sites, hidden by default (default.py).
+    "camhub", "myporntape", "pornzog",
+))
 
 
 class SearchAbandoned(Exception):

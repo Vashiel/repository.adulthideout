@@ -92,12 +92,19 @@ class WatchHentai(KVSTubeWebsite):
         series_urls = []
         for value in re.findall(r'href=["\']([^"\']*/series/[^"\']+/)["\']', content or "", re.IGNORECASE):
             target = self._absolute(value)
-            if target not in series_urls:
+            if target not in series_urls and not target.endswith("/series/feed/"):
                 series_urls.append(target)
+        # Not every series page names a poster; the list it came from does.
+        posters = {}
+        for block in re.findall(r"<article\b[\s\S]*?</article>", content or "", re.IGNORECASE):
+            link = re.search(r'href=["\']([^"\']*/series/[^"\']+/)["\']', block, re.IGNORECASE)
+            image = re.search(r"<img\b[^>]*>", block, re.IGNORECASE)
+            if link and image:
+                posters[self._absolute(link.group(1))] = self._pick_thumb(image.group(0))
         for series_url in series_urls[:10]:
             series = self._get(series_url, referer=referer)
             poster = re.search(r'<meta\b[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)', series or "", re.IGNORECASE)
-            thumb = self._absolute(poster.group(1)) if poster else self.icon
+            thumb = self._absolute(poster.group(1)) if poster else posters.get(series_url) or self.icon
             if thumb != self.icon:
                 thumb = build_thumb_url(thumb, referer=self.base_url)
             for href in re.findall(r'href=["\']([^"\']*/videos/[^"\']+/)["\']', series or "", re.IGNORECASE):

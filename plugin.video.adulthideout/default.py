@@ -41,7 +41,8 @@ DIAGNOSTICS_ADDON_ID = "script.adulthideout.kvat"
 OPT_IN_WEBSITE_SETTINGS = {
     "crazyshit": "show_crazyshit",
 }
-TEMPORARILY_UNAVAILABLE_WEBSITES = set()
+# Hidden once per flag below: domain gone, server down (HTTP 522), videos deleted after a hack, browser check on every page (12/2026).
+TEMPORARILY_UNAVAILABLE_WEBSITES = {"pornzog", "myporntape", "camhub", "terebon"}
 CLOUDFLARE_BLOCKED_WEBSITES = set()
 FACTORY_DISABLED_MIGRATION_WEBSITES = {
     "hentaimama",
@@ -183,12 +184,12 @@ def migrate_legacy_website_visibility(modules):
     ADDON.setSetting("website_visibility_migrated", "true")
 
 def migrate_atlas_unavailable_websites():
-    if ADDON.getSetting("atlas_unavailable_sites_migrated") == "true":
+    if ADDON.getSetting("unavailable_sites_hidden_202612") == "true":
         return
     hidden = get_hidden_websites()
     hidden.update(TEMPORARILY_UNAVAILABLE_WEBSITES)
     save_hidden_websites(hidden)
-    ADDON.setSetting("atlas_unavailable_sites_migrated", "true")
+    ADDON.setSetting("unavailable_sites_hidden_202612", "true")
 
 
 def migrate_recovered_websites():
@@ -1253,7 +1254,9 @@ def handle_routing():
                     "thumbnail": params.get("thumbnail", ""),
                     "fanart": params.get("fanart", ""),
                 }, ensure_ascii=False))
-            target_website.play_video(url)
+            from resources.lib.direct_relay import relay_direct_videos  # loads requests, so only for playback
+            with relay_direct_videos():
+                target_website.play_video(url)
         except Exception as exc:
             log(f"Error playing video on {website_name}: {exc}", xbmc.LOGERROR)
             # Without a resolve answer Kodi waits forever and the playlist stalls.

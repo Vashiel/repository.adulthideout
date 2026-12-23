@@ -2,6 +2,7 @@
 import base64
 import html
 import io
+import json
 import os
 import re
 import time
@@ -13,6 +14,7 @@ import xbmcplugin
 import xbmcvfs
 
 from resources.lib.base_website import BaseWebsite
+from resources.lib.core_transport import bypass as direct_session
 from resources.lib.proxy_utils import PlaybackGuard, ProxyController
 
 try:
@@ -24,6 +26,7 @@ except Exception:
 
 class ShowCamRips(BaseWebsite):
     supports_uploader_lookup = True
+    diagnostics_use_playback_proxy = True
     uploader_lookup_patterns = (
         (r'href=["\']([^"\']*/model/en/[^"\']+)["\'][^>]*>(.*?)</a>', 1, 2),
     )
@@ -60,8 +63,8 @@ class ShowCamRips(BaseWebsite):
                 url, headers=self._headers(referer), timeout=(7, 20)
             )
             return response.text if response.status_code == 200 else ""
-        except Exception as exc:
-            self.logger.warning("ShowCamRips request failed: %s", exc)
+        except requests.RequestException as exc:
+            self.logger.warning("ShowCamRips request failed: %s", type(exc).__name__)
             return ""
 
     def _clear_old_thumbnails(self):
@@ -227,6 +230,30 @@ class ShowCamRips(BaseWebsite):
         if query:
             self.process_content(self.search_url.format(urllib.parse.quote_plus(query)))
 
+    @staticmethod
+    def _player_source(player, player_url):
+        # The video tag starts empty. mainSrc is a JSON string, not an HTML URL.
+        match = re.search(r'\b(?:var|let|const)\s+mainSrc\s*=\s*("(?:\\.|[^"\\])*")', player)
+        if match:
+            try:
+                source = json.loads(match.group(1)).strip()
+            except ValueError:
+                return None
+        else:
+            # Older players use HTML sources. Ignore unrelated MP4 links in scripts.
+            tag = re.search(r"""<(?:video|source)\b[^>]*?\ssrc\s*=\s*["']([^"']+)["']""", player, re.I)
+            source = html.unescape(tag.group(1)).strip() if tag else ""
+        if not source:
+            return None
+        try:
+            target = urllib.parse.urljoin(player_url, source)
+            parts = urllib.parse.urlsplit(target)
+        except ValueError:
+            return None
+        if parts.scheme not in ("https", "http") or not parts.hostname or parts.username is not None:
+            return None
+        return target
+
     def resolve_recording_stream(self, url):
         root = "https://www.showcamrips.com/"
         content = self._get(url, self.base_url)
@@ -238,31 +265,39 @@ class ShowCamRips(BaseWebsite):
         if not iframe:
             return None
         player_url = urllib.parse.urljoin(root, html.unescape(iframe.group(1)))
-        player = self._get(player_url, url)
-        play_match = re.search(
-            r'window\.location\.href\s*=\s*[\'"](play\.php\?[^\'"]+)[\'"]',
-            player or "",
-            re.I,
-        )
-        if play_match:
-            real_play_url = urllib.parse.urljoin(root, html.unescape(play_match.group(1)))
-            player = self._get(real_play_url, player_url)
-            player_url = real_play_url
+        if not player_url.startswith(root):
+            return None
+        # Both player requests must share the relay's session. Mixing transports
+        # here can produce an empty play.php response despite HTTP 200.
+        with direct_session():
+            player = self._get(player_url, url)
+            play_match = re.search(
+                r"""(?:^|<script\b[^>]*>|[;{])\s*window\.location\.href\s*=\s*['"](play\.php\?[^'"]+)['"]""",
+                player, re.I | re.M,
+            )
+            if play_match:
+                real_play_url = urllib.parse.urljoin(root, html.unescape(play_match.group(1)))
+                player = self._get(real_play_url, player_url)
+                player_url = real_play_url
 
-        stream = re.search(r'<video\b[^>]*\bsrc=["\']([^"\']+)["\']', player or "", re.I)
-        if not stream:
-            stream = re.search(r'<source\b[^>]*\bsrc=["\']([^"\']+)["\']', player or "", re.I)
-        if not stream:
-            stream = re.search(r'(https?://[^\s"\'<>]+\.mp4[^\s"\'<>]*)', player or "", re.I)
+        stream = self._player_source(player, player_url)
         if not stream:
             return None
         return {
-            "url": html.unescape(stream.group(1)),
+            "url": stream,
             "headers": self._headers(player_url),
             "extension": "mp4",
         }
 
-
+    def create_playback_proxy(self, page_url, stream_url, headers):
+        return ProxyController(
+            stream_url,
+            upstream_headers=headers,
+            session=self.session,
+            skip_resolve=True,
+            probe_size=True,
+            use_urllib=False,
+        )
 
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)
@@ -270,14 +305,7 @@ class ShowCamRips(BaseWebsite):
             return xbmcplugin.setResolvedUrl(
                 self.addon_handle, False, xbmcgui.ListItem()
             )
-        controller = ProxyController(
-            resolved["url"],
-            upstream_headers=resolved["headers"],
-            session=self.session,
-            skip_resolve=True,
-            probe_size=True,
-            use_urllib=False,
-        )
+        controller = self.create_playback_proxy(url, resolved["url"], resolved["headers"])
         local_url = controller.start()
         item = xbmcgui.ListItem(path=local_url)
         item.setProperty("IsPlayable", "true")

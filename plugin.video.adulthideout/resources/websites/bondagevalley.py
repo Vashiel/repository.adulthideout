@@ -12,9 +12,59 @@ import xbmcplugin
 
 from resources.lib.base_website import BaseWebsite
 from resources.lib.proxy_utils import PlaybackGuard, ProxyController
+from resources.lib.thumb_proxy import DEFAULT_CORE_PORT
+
+
+class _CorePieces:
+    """Session for ProxyController: the video servers only answer the Core, and the Core replies
+    only once it holds the whole requested range, so the video is read from it in small pieces."""
+    PIECE = 1 << 20
+
+    def __init__(self):
+        self.headers = {}
+
+    def _piece(self, url, start, end):
+        return requests.get(
+            "http://127.0.0.1:{}/stream".format(DEFAULT_CORE_PORT),
+            params={"url": url, "r": self.headers.get("Referer", "")},
+            headers={"Range": "bytes={}-{}".format(start, end)}, timeout=30)
+
+    def get(self, url, headers=None, **_kwargs):
+        wanted = re.match(r"bytes=(\d+)-(\d*)", (headers or {}).get("Range") or "")
+        start = int(wanted.group(1)) if wanted else 0
+        end = int(wanted.group(2)) if wanted and wanted.group(2) else None
+        first_end = start + self.PIECE - 1
+        response = self._piece(url, start, first_end if end is None else min(end, first_end))
+        if response.status_code != 206:
+            return response
+        total = int(response.headers["Content-Range"].rsplit("/", 1)[1])
+        end = total - 1 if end is None else min(end, total - 1)
+        response.headers["Content-Length"] = str(end - start + 1)
+        if wanted:
+            response.headers["Content-Range"] = "bytes {}-{}/{}".format(start, end, total)
+        else:
+            response.status_code = 200
+            del response.headers["Content-Range"]
+
+        def pieces(chunk_size=None, **_kwargs):
+            data, position = response.content, start
+            while data:
+                yield data
+                position += len(data)
+                if position > end:
+                    return
+                piece = self._piece(url, position, min(end, position + self.PIECE - 1))
+                piece.raise_for_status()
+                data = piece.content
+
+        response.iter_content = pieces
+        return response
+
+    head = get
 
 
 class BondageValley(BaseWebsite):
+    diagnostics_use_playback_proxy = True
     label = "Bondage Valley"
     sort_options = ["Latest", "Trending", "Top"]
     sort_paths = {"Latest": "/videos/latest", "Trending": "/videos/trending", "Top": "/videos/top"}
@@ -103,10 +153,13 @@ class BondageValley(BaseWebsite):
 
     def resolve_recording_stream(self, url):
         content = self._get(url, self.base_url)
-        streams = re.findall(r'https://f\.bondagevalley\.cc/[^"\'\s]+\.mp4[^"\'\s<]*', content or "", re.I)
-        if not streams:
+        stream = re.search(r'<source\b[^>]*\bsrc=["\'](https://\w+\.bondagevalley\.cc/[^"\']+\.(mp4|webm)[^"\']*)', content or "", re.I)
+        if not stream:
             return None
-        return {"url": html.unescape(streams[0]).replace("\\/", "/"), "headers": self._headers(url, "*/*"), "extension": "mp4"}
+        return {"url": html.unescape(stream.group(1)), "headers": self._headers(url, "*/*"), "extension": stream.group(2).lower()}
+
+    def create_playback_proxy(self, page_url, stream_url, headers):
+        return ProxyController(upstream_url=stream_url, upstream_headers=headers, session=_CorePieces(), skip_resolve=True)
 
     def play_video(self, url):
         resolved = self.resolve_recording_stream(url)
@@ -114,11 +167,11 @@ class BondageValley(BaseWebsite):
             self.notify_error("Could not resolve Bondage Valley stream")
             xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
             return
-        controller = ProxyController(upstream_url=resolved["url"], upstream_headers=resolved["headers"], session=self.session, skip_resolve=True, probe_size=True, use_urllib=False)
+        controller = self.create_playback_proxy(url, resolved["url"], resolved["headers"])
         proxy_url = controller.start()
         item = xbmcgui.ListItem(path=proxy_url)
         item.setProperty("IsPlayable", "true")
-        item.setMimeType("video/mp4")
+        item.setMimeType("video/" + resolved["extension"])
         item.setContentLookup(False)
         xbmcplugin.setResolvedUrl(self.addon_handle, True, item)
         PlaybackGuard(xbmc.Player(), xbmc.Monitor(), proxy_url, controller).start()

@@ -294,6 +294,17 @@ def list_module_directory(url):
         else:
             target = inst.base_url
 
+    def run():
+        if (params.get("page") or params.get("mode") == "2") and "page" in inspect.signature(handler).parameters:
+            handler(target, page=int(params.get("page") or 1))
+        else:
+            handler(target)
+
+    return _capture_items(run)
+
+
+def _capture_items(run):
+    """The items a site module adds while run() is working; [] if it reports a failed listing."""
     items = []
 
     successful = True
@@ -320,10 +331,7 @@ def list_module_directory(url):
         return True
 
     with thread_hooks(addDirectoryItem=capture, endOfDirectory=finish, setContent=lambda *a, **k: None):
-        if (params.get("page") or params.get("mode") == "2") and "page" in inspect.signature(handler).parameters:
-            handler(target, page=int(params.get("page") or 1))
-        else:
-            handler(target)
+        run()
     return items if successful else []
 
 
@@ -398,6 +406,27 @@ def useful_child_folders(items):
         candidates.append((priority, label, item))
     candidates.sort(key=lambda entry: (entry[0], entry[1]))
     return [entry[2] for entry in candidates]
+
+
+def next_page_url(items):
+    """Address behind the Next button; ">>" counts only when no label says next ("All Tags >>")."""
+    folders = [(clean_label(item.get("label")).lower(), str(item.get("file") or "")) for item in items if is_folder_item(item)]
+    return next((path for word in ("next", ">>") for label, path in folders if word in label), "")
+
+
+def video_page(path):
+    """The page a video item leads to, without the title and picture in its plugin address."""
+    return dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(path).query)).get("url") or path
+
+
+def listed_entries(items, albums=False):
+    """What a page offers: its videos, or its folders on sites that list albums or series."""
+    videos = [item for item in items if is_video_item(item)]
+    return videos or (useful_child_folders(items) if albums else [])
+
+
+def entry_pages(items):
+    return {video_page(str(item.get("file") or "")) for item in items}
 
 
 def thumbnail_from_item(item):
@@ -592,6 +621,8 @@ def inspect_listing(site, verify_thumbnail=True, deep=False, icon="", quick=Fals
         "thumbnail": thumbnail,
         "messages": messages,
         "playback_urls": [str(item.get("file") or "") for item in videos],
+        "next_url": next_page_url(root_items),
+        "start_entries": listed_entries(root_items, albums=True),
         "buttons": [
             (clean_label(item.get("label")), query.get("mode", ""), query.get("url", ""))
             for item in root_items if is_folder_item(item)
@@ -1038,8 +1069,10 @@ def _run_pool(sites, mode, core_ready, fast, limit, keep, progress, cancelled_ca
                 if site in started and now - started[site] > SITE_TIMEOUT:
                     del futures[future]
                     expired.add(future)
-                    keep(site, {"site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
-                                "error": "website test exceeded {} seconds".format(SITE_TIMEOUT)})
+                    known = _MAIN_RESULTS.get(site)
+                    keep(site, dict(known, elapsed_seconds=SITE_TIMEOUT, finished_at=now_iso()) if known else {
+                        "site": site, "label": website_label(site), "status": "TIMEOUT", "mode": mode,
+                        "error": "website test exceeded {} seconds".format(SITE_TIMEOUT)})
             active = (site for site in futures.values() if site in started)
             upcoming = sites[next_site] if next_site < len(sites) else ""
             progress(min(active, key=started.get, default=upcoming))
@@ -1279,8 +1312,9 @@ def _probe_playback_proxy(inst, page_url, stream_url, stream_headers):
             if response.status not in (200, 206):
                 return dict(result, error="Playback proxy returned HTTP {}".format(response.status))
             data = response.read(512)
-            if len(data) < 12 or data[4:8] not in (b"ftyp", b"styp", b"moov", b"mdat", b"wide"):
-                return dict(result, error="Playback proxy did not return MP4 data")
+            if len(data) < 12 or not (data[4:8] in (b"ftyp", b"styp", b"moov", b"mdat", b"wide")
+                                      or data.startswith(b"\x1a\x45\xdf\xa3")):  # MP4 or WebM/Matroska
+                return dict(result, error="Playback proxy did not return video data")
             return dict(result, status="PASS", content_type=response.getheader("Content-Type", ""),
                         bytes_verified=len(data))
     except Exception as exc:
@@ -1371,6 +1405,9 @@ def resolve_and_probe_stream(site, playback_url):
                 stream_url = captured["path"]
 
     if not stream_url:
+        reason = getattr(inst, "diagnostics_playback_error", "")
+        if isinstance(reason, str) and reason:
+            return {"status": "FAILED", "error": sanitize_text(reason)}
         return {
             "status": "FAILED",
             "error": "Stream resolution failed (scraper could not resolve stream)",
@@ -1388,9 +1425,12 @@ def resolve_and_probe_stream(site, playback_url):
 
 # The user's checklist per website: reachable, English by default, buttons, videos, real
 # thumbnails, the 5th video plays, and whether the pages came through the Rust Core.
-CHECK_ORDER = ("reachable", "english", "buttons", "videos", "thumbnails", "playback", "search", "core")
+# "next_page" and "site_search" open what the buttons promise; "search" is the Global Search.
+CHECK_ORDER = ("reachable", "english", "buttons", "videos", "thumbnails", "playback", "next_page", "site_search", "search", "core")
 # Only these make a website FAILED; the others warn. "core" is information only.
 BLOCKING_CHECKS = ("reachable", "videos", "playback")
+MIN_VIDEOS = 8  # fewer on the start page means the parser misses most of them (2026-12: every healthy site lists 8+)
+EXTRA_CHECK_SECONDS = 30  # page 2 and the site search only start with this much of the time limit left
 TEST_VIDEO_INDEX = 4  # the 5th video; the first ones are often pinned or promoted
 _LANGUAGE_CODES = {
     "de", "fr", "es", "it", "nl", "pt", "ru", "pl", "cs", "cz", "ja", "jp", "zh", "cn", "tr",
@@ -1483,8 +1523,13 @@ SINGLE_PAGE_START = {
 }
 
 
-# Sites whose search is switched off on purpose (the site blocks it behind Cloudflare).
-SEARCH_DISABLED = {"cumlouder", "pervclips"}
+# Sites left out of Global Search on purpose; same list as _DISABLED_SEARCH_SOURCES in global_search.py.
+# The search page of the first two is blocked too, the last two sites have no video search.
+SITE_SEARCH_OFF = {"cumlouder", "pervclips", "hentaicosplay", "taxi69"}
+SITE_SEARCH_FOLDERS = {"archivebate"}  # its search lists profiles
+SITE_SEARCH_ONCE = {"pornmz"}  # HTTP 429 for a second search within seconds, and the Global Search check was the first
+SEARCH_DISABLED = {"cumlouder", "pervclips", "latestleaks", "vintageworldp", "mangoporn", "pandamovies", "camhub", "myporntape", "pornzog",
+                   "hentaicosplay", "taxi69"}
 
 
 def check_buttons(buttons, offered, video_count, site=None):
@@ -1492,7 +1537,7 @@ def check_buttons(buttons, offered, video_count, site=None):
         name for name, rule in _BUTTON_RULES
         if any(rule(str(label).lower(), mode) for label, mode, _ in buttons)
     }
-    expected = set(offered) | ({"Search"} if site not in SEARCH_DISABLED else set())
+    expected = set(offered) | ({"Search"} if site not in SITE_SEARCH_OFF else set())
     if video_count and site not in SINGLE_PAGE_START:
         expected.add("Next")
     missing = [name for name, _ in _BUTTON_RULES if name in expected and name not in present]
@@ -1547,7 +1592,8 @@ def check_thumbnails(thumbs, icon="", verify=True, quick=False):
     if placeholders < total:
         summary["status"] = "present"
     most_common = max(counts.values())
-    if placeholders * 2 > total:
+    # A few videos without a picture are normal (up to 7% over all sites, 2026-12); broken lists start at 22%.
+    if placeholders * 2 > total or (placeholders > 1 and placeholders * 5 > total):
         return dict(summary, check=make_check(
             "WARNING", "{} of {} thumbnails are missing or placeholders".format(placeholders, total)
         ))
@@ -1637,6 +1683,8 @@ def search_engine(site):
 
 # Russian sites only match Cyrillic words; "секс" is tried last, only when the English words found nothing.
 CORE_SEARCH_QUERIES = ("sex", "hot", "секс")
+# Two unlike words: on porcore "sex" and "hot" really give the start page, a broken search does so for any word.
+SITE_SEARCH_QUERIES = ("sex", "blonde", "секс")
 
 # Searches the site itself blocks; checked 2026-11-28. The warning stays, with the reason.
 KNOWN_SEARCH_ISSUES = {
@@ -1683,6 +1731,73 @@ def check_core_search(site, engine):
         "; {}".format(sanitize_text(reason)) if reason else " (profile outdated?)"))
 
 
+def _time_for_extra_checks():
+    return getattr(_SITE_BUDGET, "deadline", float("inf")) - time.monotonic() > EXTRA_CHECK_SECONDS
+
+
+def check_video_count(count, albums=False):
+    what = "folders with videos" if albums else "videos"
+    if count < MIN_VIDEOS and not albums:  # a menu may well have three entries
+        return make_check("WARNING", "only {} {}, normal are {} or more".format(count, what, MIN_VIDEOS))
+    return make_check("PASS", "{} {}".format(count, what))
+
+
+def check_next_page(next_url, first, albums=False):
+    """The Next button leads to other videos, not to an empty page or the same ones again."""
+    if not next_url:
+        return make_check("SKIPPED", "no Next button")
+    if not _time_for_extra_checks():
+        return make_check("SKIPPED", "no time left")
+    try:
+        items = get_directory(next_url)
+    except _SiteExpired:
+        raise
+    except Exception as exc:
+        return make_check("WARNING", "page 2 failed: {}".format(sanitize_text(exc)))
+    second = entry_pages(listed_entries(items, albums))
+    if not second:
+        return make_check("WARNING", "page 2 lists no videos")
+    new = len(second - first)
+    # Some sites repeat a featured block on every page; only warn when more than three quarters are known.
+    return make_check("WARNING" if new * 4 < len(second) else "PASS",
+                      "{} of {} {} on page 2 are new".format(new, len(second), "folders" if albums else "videos"))
+
+
+def check_site_search(site, first, icon="", albums=False):
+    """The search inside the website finds videos, with pictures, and not just the start page again."""
+    if site in SITE_SEARCH_OFF:
+        return make_check("SKIPPED", "search disabled for this site")
+    if site in SITE_SEARCH_ONCE:
+        return make_check("SKIPPED", "the site allows one search at a time, used by the Global Search check")
+    inst = load_website_instance(site)
+    if not callable(getattr(inst, "search", None)):
+        return make_check("SKIPPED", "no search in this module")
+    reason, tried = "", []
+    for query in SITE_SEARCH_QUERIES:
+        if not _time_for_extra_checks():
+            # One word without results proves nothing (mygoodporn hides most hits for "sex").
+            return make_check("SKIPPED", "no time left")
+        tried.append("'{}'".format(query))
+        try:
+            results = listed_entries(_capture_items(lambda: inst.search(query)), albums or site in SITE_SEARCH_FOLDERS)
+        except _SiteExpired:
+            raise
+        except Exception as exc:
+            reason = sanitize_text(exc)
+            continue
+        found = entry_pages(results)
+        if not found:
+            continue
+        if len(found & first) * 5 >= len(found) * 4:
+            reason = "shows the start page instead of results"
+            continue
+        if site in SITE_SEARCH_FOLDERS:
+            return make_check("PASS", "{} folders for '{}'".format(len(results), query))
+        thumbs = check_thumbnails([thumbnail_from_item(item) for item in results], icon=icon, quick=True)["check"]
+        return make_check(thumbs["status"], "{} results for '{}'; {}".format(len(results), query, thumbs["detail"]))
+    return make_check("WARNING", "no results for {}{}".format(" / ".join(tried), "; " + reason if reason else ""))
+
+
 def _core_transport():
     try:
         from resources.lib import core_transport
@@ -1721,6 +1836,18 @@ def summarize_checks(checks):
     return status, problems
 
 
+# What is known about a site before its two extra checks; reported if those hit the time limit.
+_MAIN_RESULTS = {}
+
+
+def _conclude(result, checks):
+    result["checks"] = dict(checks)
+    result["status"], problems = summarize_checks(checks)
+    if problems:
+        result["error"] = "; ".join(problems)
+    return result
+
+
 def run_checklist(site, result, core_ready=True):
     checks = {}
     transport = _core_transport()
@@ -1738,6 +1865,10 @@ def run_checklist(site, result, core_ready=True):
     after = count() if count else None
     playback_urls = listing.pop("playback_urls", [])
     buttons = listing.pop("buttons", [])
+    next_url = listing.pop("next_url", "")
+    start_entries = listing.pop("start_entries", [])
+    # Videos found one folder deeper: the start page itself lists albums, series or categories.
+    albums = bool(listing.get("followed_folders"))
     result["listing"] = listing
 
     video_count = len(playback_urls)
@@ -1745,7 +1876,7 @@ def run_checklist(site, result, core_ready=True):
     core_page = None
     if video_count:
         checks["reachable"] = make_check("PASS", "videos returned by the add-on")
-        checks["videos"] = make_check("PASS", "{} videos".format(video_count))
+        checks["videos"] = check_video_count(len(start_entries) if albums else video_count, albums)
     else:
         # A separate network probe only explains empty lists. It cannot certify or veto a Kodi listing.
         probe = run_core_diagnostic(site, mode=result["mode"], url=start_url) if core_ready else None
@@ -1789,16 +1920,21 @@ def run_checklist(site, result, core_ready=True):
     else:
         checks["search"] = check_core_search(site, engine)
     checks["core"] = check_core(before, after, engine)
-
-    result["checks"] = checks
-    result["status"], problems = summarize_checks(checks)
-    if problems:
-        result["error"] = "; ".join(problems)
+    checks["next_page"] = checks["site_search"] = make_check("SKIPPED", "no time left" if video_count else "no videos listed")
+    _conclude(result, checks)
+    if video_count:
+        first = entry_pages(start_entries)
+        _MAIN_RESULTS[site] = dict(result)
+        checks["next_page"] = check_next_page(next_url, first, albums)
+        _MAIN_RESULTS[site] = dict(_conclude(result, checks))
+        checks["site_search"] = check_site_search(site, first, getattr(inst, "icon", ""), albums)
+        _conclude(result, checks)
     return result
 
 
 def run_site_test(site, mode="smart", core_ready=True, fast=False):
     started = time.monotonic()
+    _MAIN_RESULTS.pop(site, None)
     result = {
         "site": site,
         "label": website_label(site),
@@ -1819,6 +1955,8 @@ def run_site_test(site, mode="smart", core_ready=True, fast=False):
                                       in_worker=fast and mode == "quick")
             playback_urls = listing.pop("playback_urls", [])
             listing.pop("buttons", None)
+            listing.pop("next_url", None)
+            listing.pop("start_entries", None)
             result.update(status=listing["status"], listing=listing)
             if listing.get("messages"):
                 result["error"] = "; ".join(listing["messages"])
@@ -1834,7 +1972,7 @@ def run_site_test(site, mode="smart", core_ready=True, fast=False):
             run_checklist(site, result, core_ready=core_ready)
         _check_budget()
     except _SiteExpired as exc:
-        result.update(status="TIMEOUT", error=str(exc))
+        result = dict(_MAIN_RESULTS.get(site) or dict(result, status="TIMEOUT", error=str(exc)))
     except Exception as exc:
         result["error"] = sanitize_text(exc)
         result["status"] = "FAILED"

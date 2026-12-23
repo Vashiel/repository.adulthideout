@@ -82,8 +82,6 @@ class Taxi69(BaseWebsite):
             parsed.fragment,
         ))
         content = self._get(target)
-        if page == 1:
-            self.add_dir("Search", "", 5, self.icons.get("search", self.icon))
         items = self._items(content)
         if items:
             with ThreadPoolExecutor(max_workers=8) as executor:

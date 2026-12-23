@@ -60,7 +60,7 @@
 "profile": {
 "item": "<div[^>]+data-thumb-id=\"[^\"]+\"[^>]+data-href=\"(?P<url>[^\"]+)\"[^>]+data-slug=\"[^\"]+\"[^>]+data-title=\"(?P<title>[^\"]+)\"[\\s\\S]*?<img[^>]+(?:src|srcSet)=\"(?P<thumb>[^\" ]+)"
 },
-"search_url": "https://allpornstream.com/?q={}"
+"search_url": "https://allpornstream.com/posts?search={}"
 },
 {
 "base_url": "https://www.amateur8.com/",
@@ -113,7 +113,7 @@
 {
 "base_url": "https://bdsmstreak.com",
 "id": "bdsmstreak",
-"search_url": "https://bdsmstreak.com/search?search={}"
+"search_url": "https://bdsmstreak.com/search?q={}"
 },
 {
 "base_url": "https://bdsmvilla.com/",
@@ -554,7 +554,7 @@
 {
 "base_url": "https://www.fetishshrine.com/",
 "id": "fetishshrine",
-"search_url": "https://www.fetishshrine.com/search/{}/"
+"search_url": "https://www.fetishshrine.com/search/?q={}"
 },
 {
 "base_url": "https://film-adult.video/en/",
@@ -1125,7 +1125,7 @@
 },
 "item": "(?:<article\\b[^>]*class=[\"'][^\"']*video-card[^\"']*[\"'][^>]*>([\\s\\S]*?)</article>|<div id=\"post-\\d+\" class=\"item\\b[^>]*>([\\s\\S]*?)</div>\\s*</div>)"
 },
-"search_url": "https://milfzr.com/?s={}"
+"search_url": "https://milfzr.com/search?s={}"
 },
 {
 "base_url": "https://missav123.com/",
@@ -1178,7 +1178,25 @@
 {
 "base_url": "https://myclassicp.com/",
 "id": "myclassicp",
-"search_url": "https://myclassicp.com/?s={}"
+"profile": {
+"fields": {
+"duration": [
+"<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+],
+"thumb": [
+"<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+"<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+],
+"title": [
+"class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+],
+"url": [
+"href=[\"']([^\"']+)[\"']"
+]
+},
+"item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)"
+},
+"search_url": "https://myclassicp.com/?keywords={}"
 },
 {
 "base_url": "https://mygoodporn.tv/",
@@ -1480,7 +1498,7 @@
 {
 "base_url": "https://pornmedium.com/",
 "id": "pornmedium",
-"search_url": "https://pornmedium.com/search/{}"
+"search_url": "https://pornmedium.com/search/{}/all"
 },
 {
 "base_url": "https://pornmike.com/",
@@ -1735,6 +1753,24 @@
 {
 "base_url": "https://retroporngallery.com/",
 "id": "retroporngallery",
+"profile": {
+"fields": {
+"duration": [
+"<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+],
+"thumb": [
+"<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+"<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+],
+"title": [
+"class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+],
+"url": [
+"href=[\"']([^\"']+)[\"']"
+]
+},
+"item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)"
+},
 "search_url": "https://retroporngallery.com/?keywords={}"
 },
 {
@@ -2046,7 +2082,25 @@
 {
 "base_url": "https://vintageworldp.com/",
 "id": "vintageworldp",
-"search_url": "https://vintageworldp.com/?s={}"
+"profile": {
+"fields": {
+"duration": [
+"<div>((?:\\d{1,2}:)?\\d{1,2}:\\d{2})</div>"
+],
+"thumb": [
+"<img\\b[^>]*\\bdata-src=[\"']([^\"']+)[\"']",
+"<img\\b[^>]*\\bsrc=[\"']([^\"']+)[\"']"
+],
+"title": [
+"class=[\"']?(?:dio|ebs|bqh|wrap)[\"']?[^>]*>(.*?)</(?:div|span)>"
+],
+"url": [
+"href=[\"']([^\"']+)[\"']"
+]
+},
+"item": "<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=[\\s\\S]*?(?=<a\\b[^>]*href=[\"'][^\"']*/\\?(?:watch|viewkey)=|$)"
+},
+"search_url": "https://vintageworldp.com/?keywords={}"
 },
 {
 "base_url": "https://viralxxxporn.com/",
@@ -2349,6 +2403,20 @@
 {
 "base_url": "https://yourdailypornvideos.ws/",
 "id": "yourdailypornvideos",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]*\\bsrc=\"([^\"]+)\""
+],
+"title": [
+"<a\\b[^>]*\\btitle=\"([^\"]+)\""
+],
+"url": [
+"<a\\b[^>]*\\bhref=\"([^\"]+)\""
+]
+},
+"item": "<div class=\"thumb-wrap\">\\s*<a\\b[^>]*>\\s*<img\\b[^>]*>"
+},
 "search_url": "https://yourdailypornvideos.ws/?s={}"
 },
 {

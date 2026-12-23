@@ -86,7 +86,7 @@ RESOLVERS = [
         "hosts": (
             "dood", "dooood", "dsvplay", "ds2play", "myvidplay", "playmogo.com", "vide0.net", "vidply.com",
             "dood.stream", "dood.li", "doodstream.link", "doodstream.co",
-            "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com", "my3cloud.com",
+            "d000d.com", "d0000d.com", "d0o0d.com", "do0od.com", "my3cloud.com", "do7go.com", "dooodster.com",
         ),
     },
     {

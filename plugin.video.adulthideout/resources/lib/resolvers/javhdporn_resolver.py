@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.request
 
 import requests
 import threading
@@ -145,9 +146,10 @@ def resolve(url, referer=None, headers=None):
     data_ver = _extract(r'data-ver="([^"]+)"', page_html, "data ver")
     sources = _cast_dex(video_id, data_mpu, flag=True, data_ver=data_ver)
 
-    api = scraper.post(
+    # Cloudflare refuses this POST from requests/cloudscraper on some systems; urllib gets through.
+    api = urllib.request.Request(
         "https://www.javhdporn.net/api/play/",
-        data={"sources": sources, "ver": "2"},
+        data=urllib.parse.urlencode({"sources": sources, "ver": "2"}).encode(),
         headers={
             "User-Agent": UA,
             "Referer": url,
@@ -155,10 +157,9 @@ def resolve(url, referer=None, headers=None):
             "X-Requested-With": "XMLHttpRequest",
             "Accept": "application/json, text/javascript, */*; q=0.01",
         },
-        timeout=30,
     )
-    api.raise_for_status()
-    api_data = api.json()
+    with urllib.request.urlopen(api, timeout=30) as response:
+        api_data = json.loads(response.read().decode("utf-8"))
     if not api_data.get("status") or not api_data.get("data"):
         raise ValueError("API returned no playable data")
 

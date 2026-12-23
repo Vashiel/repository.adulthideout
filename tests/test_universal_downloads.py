@@ -218,8 +218,8 @@ def test_explicit_overrides():
     jh = JavhdpornWebsite(1)
     jh.addon = addon
     with patch("resources.lib.resolvers.javhdporn_resolver.resolve", return_value=("https://cdn.example/j.m3u8", {"Referer": "https://javhdporn.com/"})):
-        r = jh.resolve_recording_stream("https://javhdporn.com/v/1")
-        assert r == {"url": "https://cdn.example/j.m3u8", "headers": {"Referer": "https://javhdporn.com/"}, "extension": "m3u8", "hls_proxy": True}
+        r = download_manager.normalize_resolved(jh.resolve_recording_stream("https://javhdporn.com/v/1"))
+        assert r[:3] == ("https://cdn.example/j.m3u8", {"Referer": "https://javhdporn.com/"}, "m3u8") and r[3]["hls_proxy"] is True, r
 
     from resources.websites.missav import MissavWebsite
     ma = MissavWebsite(1)

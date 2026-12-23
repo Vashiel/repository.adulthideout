@@ -114,7 +114,7 @@ class DaysNetworkWebsite(BaseWebsite):
             if not title or not thumb_match:
                 continue
             seen.add(item_url)
-            thumb = self._absolute(thumb_match.group(1), item_url)
+            thumb = self._absolute(thumb_match.group(1), item_url).replace("/../", "/")
             items.append((title, item_url, thumb, {"title": title, "plot": title}))
         return items
 

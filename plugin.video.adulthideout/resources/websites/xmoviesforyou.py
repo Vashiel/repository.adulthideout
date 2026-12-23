@@ -25,7 +25,7 @@ class XMoviesForYou(BaseWebsite):
         super().__init__(
             name="xmoviesforyou",
             base_url="https://xmoviesforyou.com",
-            search_url="https://xmoviesforyou.com/search?q={}",
+            search_url="https://xmoviesforyou.com/new-search?q={}",
             addon_handle=addon_handle,
             addon=addon
         )
@@ -94,7 +94,7 @@ class XMoviesForYou(BaseWebsite):
         # Current layout renders real videos as Tailwind cards, while <article>
         # blocks are mostly ads. Keep the old parser as fallback below.
         card_pattern = re.compile(
-            r'<a\s+href="([^"]+)"\s+class="[^"]*\bgroup\b[^"]*">\s*'
+            r'<a\s+href="([^"]+)"\s+class="[^"]*\b(?:group|card)\b[^"]*">\s*'
             r'<div[^>]*>.*?'
             r'<img\s+src="([^"]+)"\s+alt="([^"]+)"',
             re.DOTALL | re.IGNORECASE,

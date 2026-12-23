@@ -22,7 +22,12 @@ The interface is available in English, German, French, Spanish and Italian.
   A pass does not imply that a video will start.
 - **Standard** samples up to nine thumbnails and also checks navigation,
   language, supported Core searches and a sample stream (usually video 5).
-  It checks for media bytes or a playlist, not decoding or seeking. A second
+  It checks for media bytes or a playlist, not decoding or seeking. It warns
+  when the start page lists fewer than eight videos, when the Next button
+  leads to an empty page or the same videos again (`next_page`), and when the
+  search inside the website finds nothing, only repeats the start page or
+  shows no pictures (`site_search`). These two run last and are skipped when
+  too little of the site's time is left. A second
   domain request is only needed when the add-on fails to list videos.
   Failed and timed-out sites in a multi-site run are retried with fewer
   parallel requests and a different video link when available. Recovery is

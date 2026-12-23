@@ -17,7 +17,7 @@ class HypnotubeWebsite(BaseWebsite):
     config = {
         "name": "hypnotube",
         "base_url": "https://hypnotube.com",
-        "search_url": "https://hypnotube.com/searchgate.php",
+        "search_url": "https://hypnotube.com/search",
     }
 
     def __init__(self, addon_handle):
@@ -211,7 +211,7 @@ class HypnotubeWebsite(BaseWebsite):
 
         dialog = xbmcgui.Dialog()
         
-        if '/search/' in original_url or 'searchgate.php' in original_url:
+        if '/search/' in original_url:
             choices = ["Most Relevant", "Newest", "Top Rated", "Most Viewed"]
             slug_map = {"Most Relevant": "", "Newest": "newest", "Top Rated": "rating", "Most Viewed": "views"}
             choice_map = {v: k for k, v in slug_map.items()}

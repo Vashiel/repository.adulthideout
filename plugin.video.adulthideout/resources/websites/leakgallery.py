@@ -151,9 +151,9 @@ class LeakGallery(BaseWebsite):
         # contain no videos at all, so advance to the next video-bearing page
         # instead of presenting an empty Kodi directory.
         try:
-            api_page = max(0, int(page) - 1)
+            api_page = max(1, int(page))  # the API answers page 0 with page 1
         except (TypeError, ValueError):
-            api_page = 0
+            api_page = 1
         for candidate_page in range(api_page, api_page + 6):
             try:
                 response = self.session.get(
@@ -166,7 +166,7 @@ class LeakGallery(BaseWebsite):
                 data = response.json()
                 items = self._api_video_items(data)
                 if items:
-                    return items, bool(data.get("content")), candidate_page + 2
+                    return items, bool(data.get("content")), candidate_page + 1
                 if not data.get("content"):
                     break
             except (TypeError, ValueError, json.JSONDecodeError):

@@ -98,7 +98,8 @@ class ThisVidWebsite(BaseWebsite):
             inner_html = match.group(3)
             
             thumb = self.fanart
-            img_match = re.search(r'data-original="([^"]+)"', inner_html)
+            # Private videos carry their picture as a CSS background.
+            img_match = re.search(r'data-original="([^"]+)"', inner_html) or re.search(r'background:\s*url\(([^)]+)\)', inner_html)
             if img_match:
                 t_url = img_match.group(1)
                 if t_url.startswith('//'):
