@@ -1,3 +1,14 @@
+v. 0.4.1 - 2026-12-23
+- **Express screening**: Runs a two-phase pass (modules first, then Kodi directory confirmation for warnings and failures) with artwork checks and watchdog keepalive.
+- **Stream probes**: Keeps `Accept-Language` headers on stream probes and falls back to `urllib` when `requests` is refused, fixing false alarms like NePorn.
+- **Extra site checks**: Flags short listings (`<8` videos), duplicate or empty Next Page links, and broken site search (empty results, repeated start page, missing thumbnails).
+
+v. 0.4.0 - 2026-11-29
+- **Kodi-Native Folder Checks**: Opens website folders through Kodi's own add-on call, so results match the interface.
+- **Repair List & Targeted Retests**: Places the repair list at the top of the report and retests failed websites a few at a time.
+- **Per-Site Core Search Checks**: Verifies Core search per website, using a Russian query for Russian sites.
+- **Artwork & Edge-Case Accuracy**: Samples up to nine thumbnails across each list (WebP accepted) and treats native-language sites, non-paged start pages and switched-off searches cleanly.
+
 v. 0.3.0 - 2026-11-18
 - **Site Checklist**: Every website is checked for a reachable domain, an English start page, its buttons (Search, Next, Categories, Tags, Models, Channels), listed videos, real thumbnails, a playable 5th video and whether its pages came through AdultHideout Core.
 - **Runs Everywhere**: Modules are listed in-process instead of via JSON-RPC, so the check also works in players without Files.GetDirectory or RunScript.

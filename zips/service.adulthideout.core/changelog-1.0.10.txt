@@ -1,5 +1,15 @@
+v. 1.0.10 - 2026-12-22
+- **AdultHideout Core 1.0.9**: Thumbnails from image hosts such as fastpic and pixhost load again (FreeOMovie, WhereIsMyPorn, LatestPornVideo). The local thumbnail proxy now sends image request headers; since Core 1.0.7 it sent page navigation headers, and these hosts answered with an HTML page instead of the image.
+- **Search words with special characters**: Umlauts, Cyrillic and characters such as `&` are now URL-encoded in core searches; before, servers rejected them or searched for a cut-off word.
+- **Clean helper shutdown on Windows**: Background helper processes now terminate together with the Core service via a Windows job object, and old temporary session folders are removed automatically on startup.
+- **Updated binaries across all 9 platforms**: Windows x86_64/x86, Android arm64-v8a/armeabi-v7a, macOS arm64/x86_64 and Linux x86_64/aarch64/armv7.
+
+v. 1.0.9 - 2026-12-20
+- **AdultHideout Core 1.0.8**: A failed embedded JavaScript stage no longer aborts the request pipeline with `HTTP 500`. The Core records the stage error and continues to fallback session handling cleanly, with follow-up XHR handler exceptions contained inside the sandbox.
+- **Updated binaries across all 9 platforms**: Windows x86_64/x86, Android arm64-v8a/armeabi-v7a, macOS arm64/x86_64 and Linux x86_64/aarch64/armv7.
+
 v. 1.0.8 - 2026-12-08
-- **AdultHideout Core 1.0.7 (PhantomFlare 0.4.0)**: Replaced the external Python `curl_cffi` subprocess worker with native in-process BoringSSL Chrome TLS/HTTP2 impersonation and bundled Mozilla root certificates (`webpki-roots`) across all 9 platforms, eliminating Linux/LibreELEC zombie process leaks (`#84`).
+- **AdultHideout Core 1.0.7**: Replaced the external Python `curl_cffi` subprocess worker with native in-process BoringSSL Chrome TLS/HTTP2 impersonation and bundled Mozilla root certificates (`webpki-roots`) across all 9 platforms, eliminating Linux/LibreELEC zombie process leaks (`#84`).
 - **Faster Global Search & Cloudflare Recovery**: Single request deadline with a `4 s` connect timeout and no double-timeout fallback; persisted browser-solver `User-Agent` alongside `cf_clearance` cookies in `SessionStore` and lowered the Windows Edge solve window to `15 s`.
 
 v. 1.0.7 - 2026-12-04

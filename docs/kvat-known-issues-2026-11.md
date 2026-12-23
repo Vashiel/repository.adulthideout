@@ -41,20 +41,15 @@ Both sites serve a Cloudflare "managed challenge" to every HTML page:
   from the sitemap, and no origin host is exposed (certificate transparency lists only
   `*.myclassicp.com` / `*.vintageworldp.com`, both on Cloudflare addresses)
 
-The core's solver (`PhantomFlare`, v0.3.0) recognizes the challenge but produces no
-Round-1 `/fo/` request. The behaviour is reproducible offline with the node prototype
-(`PhantomFlare/tools/truman_show_sandbox.js`) on freshly captured fixtures: the orchestrate
-bundle evaluates, passes the dummy-`Worker` feature gate, probes the DOM (`main-wrapper`,
-`main-content`, prototype checks) and then returns without scheduling any request. The
-captured bundle is ~620 KB, while the captured analysis in
-`PhantomFlare/docs/06_captured_orchestrate_vm_analysis.md` describes the earlier ~250 KB
-build; the string-table layout of the current build no longer matches
-`tools/deobfuscate_orchestrate.py`.
+The Core solver recognizes the challenge but produced no Round-1 `/fo/` request on the
+captured build: the orchestrate bundle evaluated, passed the dummy-`Worker` feature gate,
+probed the DOM (`main-wrapper`, `main-content`, prototype checks) and returned without
+scheduling any request. The captured bundle was ~620 KB compared to the earlier ~250 KB
+build.
 
-Next step for these two is therefore PhantomFlare work, not addon work: instrument
-`runProgram` inside the sandbox to find the gate that makes the current build return, then
-port the finding to `src/sandbox/dom_runtime.js` and rebuild `core-binaries/`. The addon
-side is unchanged and shows a clear failure instead of a silent empty listing.
+Next step for these two was therefore Core solver work rather than addon work: investigate
+the sandbox gate and rebuild `core-binaries/`. The addon side shows a clear failure instead
+of a silent empty listing.
 
 ### Deliberately not bypassed with an external browser
 

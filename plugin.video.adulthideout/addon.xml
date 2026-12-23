@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.31" provider-name="Vashiel">
+<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.32" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.25.1"/>
-        <import addon="service.adulthideout.core" version="1.0.8"/>
+        <import addon="service.adulthideout.core" version="1.0.10"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video</provides>
@@ -12,6 +12,15 @@
     <extension point="xbmc.addon.metadata">
         <settingfile>resources/settings.xml</settingfile>
         <news>
+v. 1.0.32 "Causeway" - 2026-12-23
+- 3 New Websites: added AbsoluPorn, XXDBX and X-Video.tube with direct MP4 playback, sorting, search, site logos and Core Global Search.
+- Vault Live Cam Favorites &amp; Kodi 22 (Piers) Readiness: combined Chaturbate and Stripchat Cam Favorites inside Vault with parallel live Online/Offline checks (no login needed); migrated all legacy ListItem.setInfo calls to InfoTagVideo (Kodi 19 fallback kept) and verified zero warnings on Python 3.14.
+- Page Loading &amp; Script Compatibility: MyClassicP, RetroPornArchives, VintageWorldP, LatestLeaks and BondageValley load again after website script changes. Core handles failing embedded scripts cleanly instead of returning HTTP 500, and RetroStreamNetwork sites allow up to 25 s on the first load with a progress dialog (Global Search stays at 8 s).
+- AdultHideout Core 1.0.9 (service 1.0.10): fixes missing fastpic/pixhost thumbnails (FreeOMovie, WhereIsMyPorn, LatestPornVideo), URL-encodes umlauts, Cyrillic and &amp; in Core searches, closes background helper processes cleanly on Windows, and updates all 9 platform builds.
+- Playback &amp; Shutdown: local direct-video relay (direct_relay.py) avoids Kodi libcurl seek freezes on plain video files (e.g. HeavyFetish); Tube8's thumbnail proxy starts only when needed and stops cleanly on Kodi exit.
+- Websites &amp; Resolvers: updated DoodStream, LuluStream, VTube, VOE, JavHDPorn and RecordPlay; repaired playback, search, paging or thumbnails on 45+ sites including FreeOnesTube (full MP4 lookup), SexTB (Genres/Studios), ArchiveBate (search thumbnails), ClassicAdultCinema, ShowCamRips, HentaiSea, NetFapX, PimpBunny, Tube8, LetMeJerk, JavHDPorn, PornEZ, HeavyFetish, AllPornStream and WordPress API tubes; hid PornZog, MyPornTape, CamHub and Terebon by default.
+- Diagnostics 0.4.1: two-phase Express screening with artwork checks, Accept-Language and urllib fallback fixing NePorn false alarms, plus checks for short lists (&lt;8 videos), broken Next Page links and broken site search.
+
 v. 1.0.31 "Landfall" - 2026-12-10
 - Universal VOD Downloads: downloads enabled across all 314 VOD websites (excluding live cams Chaturbate and Stripchat), with a new pre-download confirmation dialog showing exact MP4 or estimated HLS file size and free space (toggleable in Settings).
 - Download Hardening: cross-subdomain cookie redirects, automatic FFmpeg handoff for disguised HLS behind .mp4 URLs, local HLS proxy routing for disguised segment extensions (.webp/.png/.js/.woff/.woff2/.jpg), and cross-process proxy support for Perverzija/PervTube/LoadVid/PornFlicks.

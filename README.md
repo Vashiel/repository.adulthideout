@@ -26,27 +26,43 @@ To mark the end of the anniversary year, AdultHideout gets a new fanart: the Adu
 
 ---
 
-## Current Release: AdultHideout 1.0.31 "Landfall"
+## Current Release: AdultHideout 1.0.32 "Causeway"
 
-**Released December 10, 2026**
+**Released December 23, 2026**
 
-Landfall expands managed downloads across all 314 VOD websites (everything except live cams), adds an optional pre-download confirmation dialog showing file size and free disk space, and pairs with the native AdultHideout Core 1.0.7 engine (fixing the Linux/LibreELEC zombie process leak from #84). It also adds ClassicAdultCinema and brings streaming, cookie, and HLS proxy fixes for SxyPrn, PornHoarder, PerfectGirls, and disguised-segment HLS streams.
+Causeway brings your favorite live cams into one place, prepares AdultHideout for the next generation of Kodi, expands the catalog with three new direct-MP4 websites, and improves playback stability and shutdown behavior across all nine platforms, backed by **AdultHideout Core 1.0.9** and **Diagnostics 0.4.1**.
 
-### Universal VOD Downloads
+### Your Favorite Live Cams, Right Inside Vault
 
-- **All 314 VOD websites enabled:** Sites without a custom download resolver now use a thread-safe playback stream capture fallback covering direct MP4, HLS and DASH streams, headers/cookies, proxy unwrapping, and explicit overrides for CamCaps, FreeOMovie, Hanime, JavHDPorn, MissAV, PerfectGirls, Rule34Video and X24Video. Live cam sites (Chaturbate, Stripchat) remain excluded.
-- **Pre-download confirmation & size check:** Before starting a download, AdultHideout shows the filename, exact file size (for direct MP4) or estimated size (for HLS), and available free disk space on local storage. Can be turned off anytime in Download settings.
-- **Hardened HLS & redirect handling:** Preserves site cookies across subdomain redirects (e.g., Neporn), automatically hands disguised HLS playlists served behind `.mp4` URLs (e.g., OK.xxx, PornHat, PerfectGirls) to FFmpeg, routes disguised HLS segment extensions (`.webp`, `.png`, `.js`, `.woff`, `.woff2`, `.jpg` fMP4) through the local HLS proxy, and carries local resolver proxies (`Perverzija`, `PervTube`, LoadVid, PornFlicks, XtremeStream) cleanly into the background worker.
+Follow models across Chaturbate and Stripchat without creating or linking a single account.
 
-### New Website & Playback
+- **One Unified Live View:** Open **Cam Favorites** directly inside **Vault** to see every model you saved across both Chaturbate and Stripchat in one place.
+- **Parallel Online Check:** Both platforms are checked at the same time, sorting your list into **Online**, **Offline**, **Recently Seen** and **All**, with one-click playback when a room is live.
+- **Zero Accounts Required:** Everything stays local on your device, with no credentials to manage.
 
-- **New website — ClassicAdultCinema:** Full catalog sorting (Latest, Most Viewed, Top Rated, All Catalog), pagination, search, CBC player decryption, and Global Search / Smart Streams integration.
-- **HLS Proxy & LuluStream:** Streams disguised `.woff`/`.woff2` MPEG-TS and `#EXT-X-MAP` fMP4 segments immediately without buffering stalls (fixing 30 s timeouts on `vidara.so`), normalizes unsolicited `HTTP 206` responses, and adds `/e/<id>` fallback in LuluStream.
-- **SxyPrn & PornHoarder:** SxyPrn automatically falls back between `sxyprn.net` and `sxyprn.com` and resolves hoster mirrors through the local HLS proxy; PornHoarder fixes premature HLS proxy timeouts, bypasses Core on HLS segments, and persists verified session cookies (24 h TTL) so the player CAPTCHA is not repeated on every video.
-- **More repairs:** Added missing download context menu entries on DrTuber and MissAV, fixed `\u0026` JSON-LD unescaping on Fuqster, cleaned pipe headers on Heavy-R, and updated RetroPornGallery Core search (`?keywords={}`).
-- **AdultHideout Core 1.0.7 (`service.adulthideout.core` 1.0.8):** Native in-process BoringSSL TLS/HTTP2 impersonation and bundled root certificates across all 9 platforms, eliminating the Linux/LibreELEC zombie process leak (#84), Windows taskbar popups, and external DLL dependencies.
+### Ready for Kodi 22 "Piers"
 
-Full notes: [Landfall 1.0.31](docs/releases/1.0.31-landfall.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
+AdultHideout 1.0.32 is prepared for the upcoming Kodi 22 release and Python 3.14 while keeping full compatibility back to Kodi 19.
+
+- **Modern Video Metadata Engine:** All video items across the add-on now use Kodi's modern `InfoTagVideo` interface (`kodi_compat.py`) instead of legacy `ListItem.setInfo` calls, with an automatic fallback on Kodi 19.
+- **Python 3.14 & Strict Type Cleanliness:** Sanitized `ListItem` and artwork parameters across the board, verified with zero `SyntaxWarning` or compatibility issues on Python 3.14.
+
+### Three New Websites
+
+- **AbsoluPorn:** Full English listings (Newest, Top Rated, Most Viewed, Longest), tags, search, paging and direct MP4 playback.
+- **XXDBX:** Newest and Most Popular catalogs, search, paging and direct MP4 streams up to 1080p.
+- **X-Video.tube:** Free Videos and All Videos listings, 61 categories, search, paging and direct HD MP4 playback.
+- All three include their original site logos and native **AdultHideout Core** Global Search profiles.
+
+### Playback, Shutdown & AdultHideout Core 1.0.9
+
+- **No More Seek Freezes:** Plain direct video files (`>= 1 MB`) now pass through a lightweight local relay (`direct_relay.py`), eliminating Kodi `libcurl` freezes when scrubbing through a video.
+- **Clean Shutdown:** Tube8's local thumbnail proxy now starts only when opened and shuts down cleanly when Kodi exits; on Windows, background helper processes now terminate together with the Core service and old temporary session folders are removed automatically.
+- **AdultHideout Core 1.0.9 (`service.adulthideout.core` 1.0.10):** More resilient page-script handling restoring MyClassicP, RetroPornArchives, VintageWorldP, LatestLeaks and BondageValley; restored thumbnails from image hosts such as fastpic and pixhost (FreeOMovie, WhereIsMyPorn, LatestPornVideo); full URL-encoding for umlauts, Cyrillic and `&` in Core searches; rebuilt for all 9 platforms.
+- **45+ Websites & Resolvers Refreshed:** Updated DoodStream, LuluStream, VTube, VOE, JavHDPorn and RecordPlay; restored playback, search, paging or artwork across more than 45 websites including FreeOnesTube (automatic full MP4 playback), SexTB (Genres, Studios and Actresses), ArchiveBate (model thumbnails in search), ClassicAdultCinema, ShowCamRips, HentaiSea, NetFapX, PimpBunny, Tube8, LetMeJerk, JavHDPorn, PornEZ, HeavyFetish, AllPornStream and WordPress API tubes.
+- **AdultHideout Diagnostics 0.4.1:** Two-phase Express screening with artwork verification, improved stream probes and new checks for short lists, Next Page navigation and site search.
+
+Full notes: [Causeway 1.0.32](docs/releases/1.0.32-causeway.md) · [changelog.txt](plugin.video.adulthideout/changelog.txt)
 
 ---
 
@@ -108,7 +124,7 @@ The official **[AdultHideout Wiki](https://github.com/Vashiel/repository.adulthi
 - **Issues:** [Bug reports and feature requests](https://github.com/Vashiel/repository.adulthideout/issues)
 - **Discussions:** [Announcements and community discussion](https://github.com/Vashiel/repository.adulthideout/discussions)
 - **Changelog:** [Complete release history](plugin.video.adulthideout/changelog.txt)
-- **Release notes:** [Landfall 1.0.31](docs/releases/1.0.31-landfall.md) · [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md) · [Core Horizon 1.0.26](docs/releases/1.0.26-core-horizon.md)
+- **Release notes:** [Causeway 1.0.32](docs/releases/1.0.32-causeway.md) · [Landfall 1.0.31](docs/releases/1.0.31-landfall.md) · [Breakwater 1.0.30](docs/releases/1.0.30-breakwater.md) · [Compass 1.0.29](docs/releases/1.0.29-compass.md) · [Lighthouse 1.0.28](docs/releases/1.0.28-lighthouse.md) · [Quicksilver 1.0.27](docs/releases/1.0.27-quicksilver.md)
 
 ## Disclaimer
 

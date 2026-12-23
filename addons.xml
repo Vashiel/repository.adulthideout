@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addons>
-<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.31" provider-name="Vashiel">
+<addon id="plugin.video.adulthideout" name="AdultHideout" version="1.0.32" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.requests" version="2.25.1"/>
-        <import addon="service.adulthideout.core" version="1.0.8"/>
+        <import addon="service.adulthideout.core" version="1.0.10"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="default.py">
         <provides>video</provides>
@@ -13,6 +13,15 @@
     <extension point="xbmc.addon.metadata">
         <settingfile>resources/settings.xml</settingfile>
         <news>
+v. 1.0.32 "Causeway" - 2026-12-23
+- 3 New Websites: added AbsoluPorn, XXDBX and X-Video.tube with direct MP4 playback, sorting, search, site logos and Core Global Search.
+- Vault Live Cam Favorites &amp; Kodi 22 (Piers) Readiness: combined Chaturbate and Stripchat Cam Favorites inside Vault with parallel live Online/Offline checks (no login needed); migrated all legacy ListItem.setInfo calls to InfoTagVideo (Kodi 19 fallback kept) and verified zero warnings on Python 3.14.
+- Page Loading &amp; Script Compatibility: MyClassicP, RetroPornArchives, VintageWorldP, LatestLeaks and BondageValley load again after website script changes. Core handles failing embedded scripts cleanly instead of returning HTTP 500, and RetroStreamNetwork sites allow up to 25 s on the first load with a progress dialog (Global Search stays at 8 s).
+- AdultHideout Core 1.0.9 (service 1.0.10): fixes missing fastpic/pixhost thumbnails (FreeOMovie, WhereIsMyPorn, LatestPornVideo), URL-encodes umlauts, Cyrillic and &amp; in Core searches, closes background helper processes cleanly on Windows, and updates all 9 platform builds.
+- Playback &amp; Shutdown: local direct-video relay (direct_relay.py) avoids Kodi libcurl seek freezes on plain video files (e.g. HeavyFetish); Tube8's thumbnail proxy starts only when needed and stops cleanly on Kodi exit.
+- Websites &amp; Resolvers: updated DoodStream, LuluStream, VTube, VOE, JavHDPorn and RecordPlay; repaired playback, search, paging or thumbnails on 45+ sites including FreeOnesTube (full MP4 lookup), SexTB (Genres/Studios), ArchiveBate (search thumbnails), ClassicAdultCinema, ShowCamRips, HentaiSea, NetFapX, PimpBunny, Tube8, LetMeJerk, JavHDPorn, PornEZ, HeavyFetish, AllPornStream and WordPress API tubes; hid PornZog, MyPornTape, CamHub and Terebon by default.
+- Diagnostics 0.4.1: two-phase Express screening with artwork checks, Accept-Language and urllib fallback fixing NePorn false alarms, plus checks for short lists (&lt;8 videos), broken Next Page links and broken site search.
+
 v. 1.0.31 "Landfall" - 2026-12-10
 - Universal VOD Downloads: downloads enabled across all 314 VOD websites (excluding live cams Chaturbate and Stripchat), with a new pre-download confirmation dialog showing exact MP4 or estimated HLS file size and free space (toggleable in Settings).
 - Download Hardening: cross-subdomain cookie redirects, automatic FFmpeg handoff for disguised HLS behind .mp4 URLs, local HLS proxy routing for disguised segment extensions (.webp/.png/.js/.woff/.woff2/.jpg), and cross-process proxy support for Perverzija/PervTube/LoadVid/PornFlicks.
@@ -102,7 +111,7 @@ https://github.com/Vashiel/repository.adulthideout
   </extension>
 </addon>
 
-<addon id="script.adulthideout.kvat" name="AdultHideout Diagnostics" version="0.4.0" provider-name="Vashiel">
+<addon id="script.adulthideout.kvat" name="AdultHideout Diagnostics" version="0.4.1" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="plugin.video.adulthideout" version="1.0.29"/>
@@ -112,7 +121,12 @@ https://github.com/Vashiel/repository.adulthideout
         <provides>executable</provides>
     </extension>
     <extension point="xbmc.addon.metadata">
-        <news>v. 0.4.0 - 2026-11-29
+        <news>v. 0.4.1 - 2026-12-23
+- Express mode runs a two-phase pass (modules first, then Kodi directory confirmation for warnings and failures) with artwork checks and watchdog keepalive.
+- Keeps Accept-Language headers on stream probes and falls back to urllib when requests is refused, fixing false alarms like NePorn.
+- Checks for short listings (&lt;8 videos), duplicate or empty Next Page links, and broken site search (empty results, repeated start page, missing thumbnails).
+
+v. 0.4.0 - 2026-11-29
 - Opens website folders through Kodi's own add-on call, so results match the interface.
 - Repair list at the top of the report; failed websites are retested a few at a time.
 - Core search checked per website, with a Russian search word for Russian websites.
@@ -123,7 +137,13 @@ v. 0.3.0 - 2026-11-18
 - Site checklist: domain, English start page, buttons, videos, thumbnails, 5th video playback and Core use.
 - Works in every player, checks 16 websites at once.
 - Stream probes keep CDN cookies; blocked probes on listing sites only warn.
-- Known-issue list re-tested: only MyClassicP and VintageWorldP remain.</news>
+- Known-issue list re-tested: only MyClassicP and VintageWorldP remain.
+
+v. 0.2.4 - 2026-11-01
+- Hardened stream probe reachability with CDN-compatible headers (stripping browser-only Accept-Language/Accept-Encoding).
+- Fixed dynamic scraper module loading for hyphenated site names (e.g. heavy-r -&gt; heavy_r).
+- Resolved namespace conflicts for resources.lib.base_website during dynamic diagnostic runs.
+- Updated KNOWN_EXTERNAL_ISSUES catalog to verify healthy domains and document external subscriber/challenge gates.</news>
         <summary lang="en_GB">Platform-native diagnostics for AdultHideout</summary>
         <summary lang="de_DE">Plattformnahe Diagnose fuer AdultHideout</summary>
         <summary lang="es_ES">Diagnóstico nativo para AdultHideout</summary>
@@ -133,12 +153,7 @@ v. 0.3.0 - 2026-11-18
         <description lang="de_DE">Testet AdultHideout-Websites direkt in Kodi und erstellt einen datenschutzfreundlichen Fehlerbericht.</description>
         <description lang="es_ES">Prueba los sitios de AdultHideout directamente en Kodi y crea un informe seguro para solucionar problemas.</description>
         <description lang="fr_FR">Teste les sites AdultHideout directement dans Kodi et crée un rapport respectueux de la vie privée pour le dépannage.</description>
-        <description lang="it_IT">Verifica i siti di AdultHideout direttamente in Kodi e crea un rapporto sicuro per la risoluzione dei problemi.</description>
-        <news>v. 0.2.4 - 2026-11-01
-- Hardened stream probe reachability with CDN-compatible headers (stripping browser-only Accept-Language/Accept-Encoding).
-- Fixed dynamic scraper module loading for hyphenated site names (e.g. heavy-r -> heavy_r).
-- Resolved namespace conflicts for resources.lib.base_website during dynamic diagnostic runs.
-- Updated KNOWN_EXTERNAL_ISSUES catalog to verify healthy domains and document external subscriber/challenge gates.</news>
+        <description lang="it_IT">Verifica i siti AdultHideout direttamente in Kodi e crea un rapporto sicuro per la risoluzione dei problemi.</description>
         <platform>all</platform>
         <license>GPL-2.0-only</license>
         <assets>
@@ -148,7 +163,7 @@ v. 0.3.0 - 2026-11-18
     </extension>
 </addon>
 
-<addon id="service.adulthideout.core" name="AdultHideout Core Service" version="1.0.8" provider-name="Vashiel">
+<addon id="service.adulthideout.core" name="AdultHideout Core Service" version="1.0.10" provider-name="Vashiel">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
     </requires>
@@ -167,8 +182,14 @@ v. 0.3.0 - 2026-11-18
         <platform>all</platform>
         <license>GPL-2.0-only</license>
         <news>
+v. 1.0.10 - 2026-12-22
+- AdultHideout Core 1.0.9: missing thumbnails from image hosts such as fastpic and pixhost load again (FreeOMovie, WhereIsMyPorn, LatestPornVideo); searches with umlauts or Cyrillic words work; on Windows background helper processes close cleanly together with the Core service; updated Windows, Android, macOS and Linux binaries across all 9 platforms.
+
+v. 1.0.9 - 2026-12-20
+- AdultHideout Core 1.0.8: a failed embedded script stage no longer aborts the request pipeline with HTTP 500 before fallback handling runs; updated Windows, Android, macOS and Linux binaries across all 9 platforms.
+
 v. 1.0.8 - 2026-12-08
-- AdultHideout Core 1.0.7 (PhantomFlare 0.4.0): native in-process BoringSSL Chrome TLS/HTTP2 impersonation with bundled Mozilla root certificates across all 9 platforms; removed external Python curl_cffi subprocess worker, fixing Linux/LibreELEC zombie process leaks (#84); faster Global Search (single request deadline, 4 s connect timeout) and faster Cloudflare recovery (persisted solver User-Agent alongside cf_clearance; 15 s Windows Edge solve window).
+- AdultHideout Core 1.0.7: native in-process BoringSSL Chrome TLS/HTTP2 impersonation with bundled Mozilla root certificates across all 9 platforms; removed external Python curl_cffi subprocess worker, fixing Linux/LibreELEC zombie process leaks (#84); faster Global Search (single request deadline, 4 s connect timeout) and faster Cloudflare recovery (persisted solver User-Agent alongside cf_clearance; 15 s Windows Edge solve window).
 
 v. 1.0.7 - 2026-12-04
 - AdultHideout Core 1.0.6: self-contained Windows builds (64-bit and 32-bit, no extra DLL) with silent background operation, updated macOS builds (Apple Silicon and Intel), and calmer restart handling.
