@@ -39,6 +39,28 @@
 "search_url": "https://8kporner.com/?link1=search&keyword={}"
 },
 {
+"base_url": "https://www.absoluporn.com",
+"id": "absoluporn",
+"profile": {
+"fields": {
+"duration": [
+"<div class=\"time\">([^<]+)</div>"
+],
+"thumb": [
+"<img\\b[^>]+src=\"([^\"]+)\""
+],
+"title": [
+"<a\\b[^>]+title=\"([^\"]+)\""
+],
+"url": [
+"<a\\b[^>]+href=\"([^\"]*video\\d*-\\d+\\.html)\""
+]
+},
+"item": "<div class=\"thumb-main\">[\\s\\S]{0,1200}?<div class=\"time\">[^<]*</div>"
+},
+"search_url": "https://www.absoluporn.com/en/search-{}-1.html"
+},
+{
 "api_page_url": "https://abxxx.com/video/{id}/{dir}/",
 "base_url": "https://abxxx.com/",
 "id": "abxxx",
@@ -2310,9 +2332,51 @@
 "search_url": "https://xtapes.org/?s={}"
 },
 {
+"base_url": "https://x-video.tube",
+"id": "xvideotube",
+"profile": {
+"fields": {
+"thumb": [
+"<img\\b[^>]+data-src=\"([^\"]+)\"",
+"<img\\b[^>]+data-webp=\"([^\"]+)\""
+],
+"title": [
+"<a\\b[^>]+title=\"([^\"]+)\""
+],
+"url": [
+"<a\\b[^>]+href=\"(https://x-video\\.tube/video/\\d+/[^\"]+)\""
+]
+},
+"item": "<div class=\"item thumb[^\"]*\"[\\s\\S]{0,1500}?</a>"
+},
+"search_url": "https://x-video.tube/search/{}/1/"
+},
+{
 "base_url": "https://www.xxbrits.com/",
 "id": "xxbrits",
 "search_url": "https://www.xxbrits.com/search/{}/"
+},
+{
+"base_url": "https://xxdbx.com",
+"id": "xxdbx",
+"profile": {
+"fields": {
+"duration": [
+"<div class=\"v_dur\">([^<]+)</div>"
+],
+"thumb": [
+"<img\\b[^>]+class=\"v_pic\"[^>]+src=\"([^\"]+)\""
+],
+"title": [
+"<div class=\"v_title\">([^<]+)</div>"
+],
+"url": [
+"<a\\b[^>]+href=\"(/view/\\d+[^\"]*)\""
+]
+},
+"item": "<div class=\"v\">[\\s\\S]{0,1400}?<div class=\"v_title\">[\\s\\S]{0,200}?</div>"
+},
+"search_url": "https://xxdbx.com/search/{}"
 },
 {
 "base_url": "https://xxvideoss.org",

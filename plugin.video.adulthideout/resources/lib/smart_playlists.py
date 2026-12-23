@@ -1402,7 +1402,8 @@ class SmartPlaylists:
             thumb = item.get("thumbnail") or self.icon
             li.setArt({"thumb": thumb, "icon": thumb, "fanart": self.fanart})
             li.setProperty("IsPlayable", "true")
-            li.setInfo("video", {"title": display_label, "mediatype": "video"})
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {"title": display_label, "mediatype": "video"})
             playlist.add(target_url, li)
 
         # Release directory lock if called from menu
@@ -1470,7 +1471,8 @@ class SmartPlaylists:
             li = xbmcgui.ListItem(label=label)
             li.setArt({"thumb": thumb, "icon": thumb, "fanart": self.fanart})
             li.setProperty("IsPlayable", "true")
-            li.setInfo("video", {"title": label, "mediatype": "video"})
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {"title": label, "mediatype": "video"})
 
             context = [
                 (

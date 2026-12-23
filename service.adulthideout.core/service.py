@@ -29,7 +29,6 @@ MAX_AUTO_START_ATTEMPTS = 5
 RAW_BASE_URLS = (
     "https://raw.githubusercontent.com/Vashiel/repository.adulthideout/master/core-binaries",
     "https://github.com/Vashiel/repository.adulthideout/raw/master/core-binaries",
-    "https://github.com/Vashiel/PhantomFlare/releases/latest/download",
 )
 _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 

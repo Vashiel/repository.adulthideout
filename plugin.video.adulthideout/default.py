@@ -75,6 +75,7 @@ TYPE_LABEL_IDS = {
     "resolver": 30798,
 }
 WEBSITE_LABEL_OVERRIDES = {
+    "absoluporn": "AbsoluPorn",
     "classicadultcinema": "ClassicAdultCinema",
     "deutschepornos": "Deutsche Pornos",
     "fulleroticmovies": "Full Erotic Movies",
@@ -95,6 +96,8 @@ WEBSITE_LABEL_OVERRIDES = {
     "theclassicporn": "The Classic Porn",
     "tickleporn": "Tickle Porn",
     "x24video": "X24Video",
+    "xxdbx": "XXDBX",
+    "xvideotube": "X-Video.tube",
     "yabuchka": "Yabuchka",
 }
 WEBSITE_CATALOG_PATH = os.path.join(RESOURCES_DIR, "website_catalog.json")
@@ -1030,8 +1033,11 @@ def handle_routing():
         return
 
     if mode == '90':
-        from resources.lib.cam_favorites import handle
-        handle(params)
+        from resources.lib import cam_favorites
+        if action == 'vault_browse':
+            cam_favorites.show_vault_cams(ADDON_HANDLE, sys.argv[0], group=params.get('group', 'root'), addon=ADDON)
+            return
+        cam_favorites.handle(params)
         xbmcplugin.endOfDirectory(ADDON_HANDLE, succeeded=True, updateListing=False, cacheToDisc=False)
         return
 

@@ -266,7 +266,8 @@ class Drtuber(BaseWebsite):
             li = xbmcgui.ListItem(label=title)
             art = self.video_art(thumb, self.fanart)
             li.setArt(art)
-            li.setInfo('video', {'title': title, 'duration': duration_seconds, 'mediatype': 'video'})
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {'title': title, 'duration': duration_seconds, 'mediatype': 'video'})
             li.setProperty('IsPlayable', 'true')
             can_sort = '/search/' not in url and '/categories/' not in url
             li = self.add_context_menu(li, include_sort_by=can_sort)

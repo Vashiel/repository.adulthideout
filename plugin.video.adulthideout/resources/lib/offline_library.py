@@ -70,7 +70,8 @@ def show(handle, base_url, path=""):
         title = metadata.get("title") or os.path.splitext(name)[0]
         item = xbmcgui.ListItem(label=title, path=video_path)
         item.setProperty("IsPlayable", "true")
-        item.setInfo("video", {"title": title, "plot": metadata.get("source") or video_path})
+        from resources.lib.kodi_compat import set_video_info
+        set_video_info(item, {"title": title, "plot": metadata.get("source") or video_path})
         thumbnail = metadata.get("thumbnail") or ""
         if thumbnail:
             item.setArt({"thumb": thumbnail, "icon": thumbnail})

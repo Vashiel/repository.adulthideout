@@ -4,6 +4,7 @@
   "taxonomy": {
     "content": {
       "general": [
+        "absoluporn",
         "classicadultcinema",
         "deutschepornos",
         "ebalka26",
@@ -32,6 +33,8 @@
         "vintagepornfun",
         "vintageworldp",
         "xhamster",
+        "xxdbx",
+        "xvideotube",
         "xxxperevod",
         "yabuchka"
       ],
@@ -1478,6 +1481,18 @@
     "classicadultcinema": {
       "catalog_id": 333,
       "introduced": "1.0.31"
+    },
+    "absoluporn": {
+      "catalog_id": 334,
+      "introduced": "1.0.32"
+    },
+    "xxdbx": {
+      "catalog_id": 335,
+      "introduced": "1.0.32"
+    },
+    "xvideotube": {
+      "catalog_id": 336,
+      "introduced": "1.0.32"
     }
   }
 }

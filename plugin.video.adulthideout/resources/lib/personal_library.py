@@ -166,6 +166,16 @@ class PersonalLibrary:
                     (_text(30708, "Delete Collection"), "RunPlugin({})".format(self._url("delete_collection", collection_id=collection_id))),
                 ]
             self._add_dir("{} [COLOR grey]{}[/COLOR]".format(collection_name, count), "show_collection", context=context, collection_id=collection_id)
+        try:
+            from resources.lib import cam_favorites
+            cam_count = cam_favorites.count_all()
+            cam_label = "[COLOR lime]{}[/COLOR] [COLOR grey]{}[/COLOR]".format(_text(30957, "Cam Favorites"), cam_count) if cam_count else _text(30957, "Cam Favorites")
+            cam_item = xbmcgui.ListItem(label=cam_label)
+            cam_item.setArt({"thumb": self.icon, "icon": self.icon, "fanart": self.fanart})
+            cam_url = "{}?mode=90&action=vault_browse&group=root".format(self.plugin_url)
+            xbmcplugin.addDirectoryItem(self.addon_handle, cam_url, cam_item, True)
+        except Exception:
+            pass
         self._add_dir("[COLOR grey]{}[/COLOR]".format(_text(30704, "Backup / Restore")), "backup_menu")
         self._finish("files")
 

@@ -472,22 +472,32 @@ class ArchivebateWebsite(BaseWebsite):
             self.end_directory("videos")
             return
 
+        profiles = []
         seen = set()
         for item in data.get("data", []):
             username = (item.get("username") or "").strip()
             if not username or username in seen:
                 continue
             seen.add(username)
-            platform = (item.get("platform") or "").strip()
-            gender = (item.get("gender") or "").strip()
-            title_bits = [username]
-            if platform:
-                title_bits.append(platform)
-            if gender:
-                title_bits.append(gender)
+            raw_thumb = (item.get("default_thumbnail") or item.get("thumbnail") or "").strip()
+            profiles.append({
+                "username": username,
+                "platform": (item.get("platform") or "").strip(),
+                "gender": (item.get("gender") or "").strip(),
+                "raw_thumb": self._normalize_url(raw_thumb) if raw_thumb else "",
+            })
+
+        thumb_map = self._batch_download_thumbs([p["raw_thumb"] for p in profiles if p["raw_thumb"]])
+        for prof in profiles:
+            title_bits = [prof["username"]]
+            if prof["platform"]:
+                title_bits.append(prof["platform"])
+            if prof["gender"]:
+                title_bits.append(prof["gender"])
             title = " | ".join(title_bits)
-            profile_url = "{}/profile/{}".format(self.base_url, urllib.parse.quote(username))
-            self.add_dir(title, profile_url, 2, self.icons.get("pornstars", self.icon))
+            profile_url = "{}/profile/{}".format(self.base_url, urllib.parse.quote(prof["username"]))
+            thumb = self._resolve_thumb(thumb_map, prof["raw_thumb"]) if prof["raw_thumb"] else self.icons.get("pornstars", self.icon)
+            self.add_dir(title, profile_url, 2, thumb)
 
         meta = data.get("meta") or {}
         current_page = int(meta.get("current_page") or page or 1)

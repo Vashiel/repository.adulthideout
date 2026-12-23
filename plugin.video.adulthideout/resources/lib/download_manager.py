@@ -1254,7 +1254,8 @@ def show_manager(handle, base_url):
         )
         if job.get("error"):
             plot += "\n" + job["error"]
-        item.setInfo("video", {"title": title, "plot": plot})
+        from resources.lib.kodi_compat import set_video_info
+        set_video_info(item, {"title": title, "plot": plot})
         menu = []
         if status not in ("complete", "failed", "cancelled"):
             menu.append((addon.getLocalizedString(30655) or "Cancel download", "RunPlugin({}?mode=31&action=cancel&job_id={})".format(base_url, job["id"])))

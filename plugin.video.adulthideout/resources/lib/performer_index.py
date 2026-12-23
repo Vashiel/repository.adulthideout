@@ -884,7 +884,8 @@ class PerformerIndex:
             li.setArt({"icon": "DefaultActor.png", "thumb": portrait, "poster": portrait})
 
             plot_text = self._format_plot(p)
-            li.setInfo("video", {
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {
                 "title": p_name,
                 "plot": plot_text,
                 "plotoutline": p.get("bio", f"Adult Performer: {p_name}"),
@@ -956,7 +957,8 @@ class PerformerIndex:
             li.setArt({"icon": "DefaultActor.png", "thumb": portrait, "poster": portrait})
 
             plot_text = self._format_plot(p)
-            li.setInfo("video", {
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {
                 "title": p_name,
                 "plot": plot_text,
                 "plotoutline": p.get("bio", f"Adult Performer: {p_name}"),
@@ -1069,7 +1071,8 @@ class PerformerIndex:
         bio_url = f"{self.plugin_url}?mode=60&action=bio&id={enc_id}&name={enc_name}"
         li_bio = xbmcgui.ListItem(label=f"[COLOR yellow][ i ][/COLOR] [B]{_text(30916, 'Biografie & Profil anzeigen')}[/B]")
         li_bio.setArt({"icon": thumb or "DefaultInfo.png", "thumb": thumb or "DefaultInfo.png", "poster": thumb or "DefaultInfo.png"})
-        li_bio.setInfo("video", {"plot": self._format_plot(p)})
+        from resources.lib.kodi_compat import set_video_info
+        set_video_info(li_bio, {"plot": self._format_plot(p)})
         xbmcplugin.addDirectoryItem(self.addon_handle, bio_url, li_bio, isFolder=False)
 
         # 2. Start 24/7 Smart Stream (Genre-pool aware!)
@@ -1148,7 +1151,8 @@ class PerformerIndex:
             url = f"{self.plugin_url}?mode=21&website=global_search&query={urllib.parse.quote_plus(title)}&search_mode={movie_mode}"
             item = xbmcgui.ListItem(label=label)
             item.setArt({"icon": "DefaultVideo.png", "thumb": "DefaultVideo.png"})
-            item.setInfo("video", {"title": title, "year": int(year or 0), "duration": int(movie.get("duration_seconds") or 0)})
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(item, {"title": title, "year": int(year or 0), "duration": int(movie.get("duration_seconds") or 0)})
             xbmcplugin.addDirectoryItem(self.addon_handle, url, item, isFolder=True)
         _end_dir(self.addon_handle, self.addon, content_type="videos")
 
@@ -1232,7 +1236,8 @@ class PerformerIndex:
             item = xbmcgui.ListItem(label=label)
             item.setArt({"icon": icon, "thumb": icon, "poster": thumb or icon})
             if "Biografie" in label:
-                item.setInfo("video", {"plot": self._format_plot(p)})
+                from resources.lib.kodi_compat import set_video_info
+                set_video_info(item, {"plot": self._format_plot(p)})
             xbmcplugin.addDirectoryItem(self.addon_handle, url, item, isFolder=is_folder)
 
         movie_count = int(p.get("movie_count") or 0)

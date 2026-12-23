@@ -735,7 +735,8 @@ class RedtubeWebsite(BaseWebsite):
                 
                 list_item = xbmcgui.ListItem(path=local_url)
                 list_item.setProperty('IsPlayable', 'true')
-                list_item.setInfo('video', {'title': video_data.get('title', 'Unknown Title')})
+                from resources.lib.kodi_compat import set_video_info
+                set_video_info(list_item, {'title': video_data.get('title', 'Unknown Title')})
                 list_item.setMimeType("video/mp4")
                 list_item.setContentLookup(False)
                 
@@ -755,7 +756,8 @@ class RedtubeWebsite(BaseWebsite):
                 
                 list_item = xbmcgui.ListItem(path=final_url)
                 list_item.setProperty('IsPlayable', 'true')
-                list_item.setInfo('video', {'title': video_data.get('title', 'Unknown Title')})
+                from resources.lib.kodi_compat import set_video_info
+                set_video_info(list_item, {'title': video_data.get('title', 'Unknown Title')})
                 list_item.setProperty("inputstream", "inputstream.adaptive")
                 list_item.setProperty("inputstream.adaptive.manifest_type", "hls")
                 list_item.setMimeType("application/vnd.apple.mpegurl")

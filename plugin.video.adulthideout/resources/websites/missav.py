@@ -202,15 +202,16 @@ class MissavWebsite(BaseWebsite):
             li.setProperty('IsPlayable', 'true')
             li.addContextMenuItems(video_context_menu)
             
+            from resources.lib.kodi_compat import set_video_info
             try:
                 if duration:
                     parts = duration.split(':')
                     seconds = (int(parts[0]) * 3600 + int(parts[1]) * 60 + int(parts[2])) if len(parts) == 3 else (int(parts[0]) * 60 + int(parts[1]))
-                    li.setInfo('video', {'title': name, 'duration': seconds})
+                    set_video_info(li, {'title': name, 'duration': seconds})
                 else:
-                    li.setInfo('video', {'title': name})
-            except:
-                li.setInfo('video', {'title': name})
+                    set_video_info(li, {'title': name})
+            except Exception:
+                set_video_info(li, {'title': name})
                 
             full_video_url = urllib_parse.urljoin(self.base_url, video_url)
             plugin_url = f"plugin://plugin.video.adulthideout/?url={urllib_parse.quote_plus(full_video_url)}&mode=4&website={self.name}"

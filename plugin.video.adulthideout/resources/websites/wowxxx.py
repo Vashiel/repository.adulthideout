@@ -147,9 +147,9 @@ class Wowxxx(BaseWebsite):
                 if pause > 0:
                     xbmc.sleep(pause)
 
-        # Fallback to PhantomFlare (FlareSolverr API on 127.0.0.1:8191)
+        # Fallback to AdultHideout Core (/v1 endpoint on 127.0.0.1:8191)
         try:
-            self.logger.info("WOW.xxx trying PhantomFlare fallback for %s", url)
+            self.logger.info("WOW.xxx trying AdultHideout Core fallback for %s", url)
             # A challenge response can leave the Core with a usable cookie. Keep any retry
             # within the same request budget; background searches only try once.
             for flare_attempt in range(1 if background else 2):
@@ -184,11 +184,11 @@ class Wowxxx(BaseWebsite):
                         self.ua = ua
                     self._save_cached_cookies(cookies_list, self.ua)
                     return body
-                self.logger.warning("WOW.xxx PhantomFlare solution status %s (attempt %s)", sol.get("status"), flare_attempt + 1)
+                self.logger.warning("WOW.xxx Core solution status %s (attempt %s)", sol.get("status"), flare_attempt + 1)
                 if sol.get("status") not in (403, 503):
                     break
         except Exception as flare_err:
-            self.logger.warning("WOW.xxx PhantomFlare fallback failed for %s: %s", url, flare_err)
+            self.logger.warning("WOW.xxx Core fallback failed for %s: %s", url, flare_err)
 
         self.logger.error("WOW.xxx failed to fetch %s: %s", url, last_error)
         return ""

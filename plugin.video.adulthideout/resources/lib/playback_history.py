@@ -97,7 +97,8 @@ def show(addon_handle, plugin_url, action=None, params=None):
         item.setArt({"thumb": thumb, "icon": thumb, "poster": thumb, "fanart": entry.get("fanart", thumb)})
         item.setProperty("IsPlayable", "true")
         item.setProperty("StartOffset", str(int(position)))
-        item.setInfo("video", {"title": title, "mediatype": "video"})
+        from resources.lib.kodi_compat import set_video_info
+        set_video_info(item, {"title": title, "mediatype": "video"})
         try:
             item.getVideoInfoTag().setResumePoint(position, duration)
         except Exception:

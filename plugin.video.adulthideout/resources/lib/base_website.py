@@ -294,11 +294,12 @@ class BaseWebsite:
             if star_meta.get("thumb") and (not icon or icon == self.icons.get('default', self.icon)):
                 icon = star_meta.get("thumb")
 
-        liz = xbmcgui.ListItem(name)
-        liz.setArt({'thumb': icon, 'icon': icon, 'fanart': fanart, 'poster': icon})
+        liz = xbmcgui.ListItem(str(name or ""))
+        from resources.lib.kodi_compat import safe_art, set_video_info
+        liz.setArt(safe_art({'thumb': icon, 'icon': icon, 'fanart': fanart, 'poster': icon}))
 
         if info_labels:
-            liz.setInfo('video', info_labels)
+            set_video_info(liz, info_labels)
 
         context_menu = list(context_menu or [])
         try:
@@ -321,16 +322,19 @@ class BaseWebsite:
 
     def add_link(self, name, url, mode, icon, fanart, context_menu=None, info_labels=None, uploader_name=None, uploader_url=None):
         icon = self._normalize_image_url(icon)
-        u = f"{sys.argv[0]}?url={urllib.parse.quote_plus(url)}&mode={mode}&name={urllib.parse.quote_plus(name)}&website={self.name}&thumbnail={urllib.parse.quote_plus(icon or '')}&fanart={urllib.parse.quote_plus(fanart or '')}"
-        liz = xbmcgui.ListItem(name)
-        art = self.video_art(icon, fanart)
-        effective_fanart = art['fanart']
+        label_text = str(name or "")
+        u = f"{sys.argv[0]}?url={urllib.parse.quote_plus(str(url or ''))}&mode={mode}&name={urllib.parse.quote_plus(label_text)}&website={self.name}&thumbnail={urllib.parse.quote_plus(str(icon or ''))}&fanart={urllib.parse.quote_plus(str(fanart or ''))}"
+        liz = xbmcgui.ListItem(label_text)
+        from resources.lib.kodi_compat import safe_art, set_video_info
+        art = safe_art(self.video_art(icon, fanart))
+        effective_fanart = art.get('fanart', '')
         liz.setArt(art)
-        liz.getVideoInfoTag().setTitle(name)
         liz.setProperty('IsPlayable', 'true')
-        
-        if info_labels:
-            liz.setInfo('video', info_labels)
+
+        merged_info = dict(info_labels) if isinstance(info_labels, dict) else {}
+        if 'title' not in merged_info or not merged_info.get('title'):
+            merged_info['title'] = label_text
+        set_video_info(liz, merged_info)
         
         # Auto-add context menu for sorting if not provided
         if context_menu is None:

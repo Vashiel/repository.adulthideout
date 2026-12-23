@@ -101,9 +101,10 @@ class ParadisehillWebsite(BaseWebsite):
             if mp4_urls:
                 playlist = xbmc.PlayList(xbmc.PLAYLIST_VIDEO)
 
+                from resources.lib.kodi_compat import set_video_info
                 first_part_url = mp4_urls[0].replace('\\/', '/').strip()
                 li = xbmcgui.ListItem(path=first_part_url)
-                li.setInfo('video', {'title': f"{name} - Part 1"})
+                set_video_info(li, {'title': f"{name} - Part 1"})
                 li.setProperty("IsPlayable", "true")
                 li.setMimeType("video/mp4")
 
@@ -112,7 +113,7 @@ class ParadisehillWebsite(BaseWebsite):
                     part_title = f"{name} - Part {i+2}"
                     
                     li_rest = xbmcgui.ListItem(part_title)
-                    li_rest.setInfo('video', {'title': part_title})
+                    set_video_info(li_rest, {'title': part_title})
                     li_rest.setProperty("IsPlayable", "true")
                     li_rest.setMimeType("video/mp4")
                     

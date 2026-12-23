@@ -130,7 +130,7 @@ SKIN_SEARCH_SOURCES = [
 ]
 
 BROAD_RELIABLE_SOURCES = [
-    "3movs", "allowflash", "area51", "ashemaletube", "avjoy",
+    "3movs", "absoluporn", "allowflash", "area51", "ashemaletube", "avjoy",
     "blackporn24", "blowjobspro", "boundhub", "bravoporn", "camgirlfap",
     "chaturbate", "classicadultcinema", "cumlouder", "daftporn", "darknessporn", "drtuber",
     "efukt", "empflix", "epawg", "eporner", "familypornhd",
@@ -153,7 +153,7 @@ BROAD_RELIABLE_SOURCES = [
     "retroporngallery", "vintagehunterporn", "vintageworldp", "vjav", "voyeurhit", "watchporn",
     "whereismyporn", "wowxxx", "xbabe", "xcafe", "xhamster",
     "xmoviesforyou", "xnxx", "xopenload", "xtapes", "xvideos",
-    "xxxfiles", "xxxtube", "yespornvip", "youjizz",
+    "xxxfiles", "xxdbx", "xvideotube", "xxxtube", "yespornvip", "youjizz",
     "youporn", "yourlesbians", "zbporn",
 ]
 
@@ -1314,7 +1314,8 @@ class GlobalSearch:
             liz.setArt(art)
             liz.setProperty("IsPlayable", "true")
             if info_labels:
-                liz.setInfo("video", info_labels)
+                from resources.lib.kodi_compat import set_video_info
+                set_video_info(liz, info_labels)
                 duration = info_labels.get("duration", "") if isinstance(info_labels, dict) else ""
                 if duration not in (None, ""):
                     liz.setProperty("AdultHideout.Duration", str(duration))

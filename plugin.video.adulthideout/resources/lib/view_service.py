@@ -235,7 +235,8 @@ def _refill_smart_playlist(channel, playlist):
             thumb = item.get("thumbnail") or spl.icon
             li.setArt({"thumb": thumb, "icon": thumb, "fanart": spl.fanart})
             li.setProperty("IsPlayable", "true")
-            li.setInfo("video", {"title": display_label, "mediatype": "video"})
+            from resources.lib.kodi_compat import set_video_info
+            set_video_info(li, {"title": display_label, "mediatype": "video"})
             playlist.add(target_url, li)
             added_count += 1
             if added_count >= 20:
